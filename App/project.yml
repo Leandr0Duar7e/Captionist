@@ -36,8 +36,8 @@ targets:
       properties:
         CFBundleName: LocalSoundSubtitles
         CFBundleDisplayName: LocalSoundSubtitles
-        CFBundleShortVersionString: "0.1.0"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "0.1.1"
+        CFBundleVersion: "2"
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.utilities
         NSAudioCaptureUsageDescription: "LocalSoundSubtitles listens to the sound your Mac plays to show live subtitles. Audio is processed on this Mac only."
