@@ -75,9 +75,9 @@ public struct ModelRegistry: Sendable {
     /// DEBUG builds, or an explicit `LSS_DEV_NEMOTRON_REFERENCE=1` for optimized dev runs (D-23).
     public static var devReferenceAllowed: Bool {
         #if DEBUG
-        return true
+            return true
         #else
-        return ProcessInfo.processInfo.environment["LSS_DEV_NEMOTRON_REFERENCE"] == "1"
+            return ProcessInfo.processInfo.environment["LSS_DEV_NEMOTRON_REFERENCE"] == "1"
         #endif
     }
 

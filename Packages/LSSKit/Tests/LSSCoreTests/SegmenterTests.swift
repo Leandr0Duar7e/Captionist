@@ -1,4 +1,5 @@
 import Testing
+
 @testable import LSSCore
 
 @Suite("SEG: clause segmentation")

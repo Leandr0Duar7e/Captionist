@@ -36,10 +36,13 @@ public final class SileroVAD: VoiceActivityDetector, @unchecked Sendable {
         while pending.count - offset >= 512 {
             context.withUnsafeBufferPointer { p.update(from: $0.baseAddress!, count: 64) }
             pending.withUnsafeBufferPointer { (p + 64).update(from: $0.baseAddress! + offset, count: 512) }
-            let out = try model.prediction(from: MLDictionaryFeatureProvider(dictionary: ["audio": input!, "state_in": state!]))
+            let out = try model.prediction(
+                from: MLDictionaryFeatureProvider(dictionary: ["audio": input!, "state_in": state!]))
             state = out.featureValue(for: "state_out")!.multiArrayValue!
             let prob = out.featureValue(for: "prob")!.multiArrayValue!
-            probs.append(prob.dataType == .float32 ? prob.dataPointer.assumingMemoryBound(to: Float.self)[0] : prob[0].floatValue)
+            probs.append(
+                prob.dataType == .float32 ? prob.dataPointer.assumingMemoryBound(to: Float.self)[0] : prob[0].floatValue
+            )
             context = Array(pending[(offset + 448)..<(offset + 512)])
             offset += 512
         }

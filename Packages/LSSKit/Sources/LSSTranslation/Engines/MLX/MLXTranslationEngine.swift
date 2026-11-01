@@ -3,8 +3,8 @@ import LSSCore
 import MLX
 import MLXLLM
 import MLXLMCommon
-import os
 import Tokenizers
+import os
 
 /// LLM translators on the GPU through MLX Swift (D-18): MiLMMT-46-1B 8-bit and TranslateGemma-4B 4-bit.
 /// Prompts and generation settings are ported from `bench/scripts/mt_mlx.py`.
@@ -41,15 +41,20 @@ public final class MLXTranslationEngine: TranslationEngine, @unchecked Sendable 
                 let tokens: [Int]
                 switch kind {
                 case .miLMMT:
-                    let s = source.englishName, t = target.englishName
-                    tokens = context.tokenizer.encode(text: "Translate this from \(s) to \(t):\n\(s): \(text)\n\(t):", addSpecialTokens: true)
+                    let s = source.englishName
+                    let t = target.englishName
+                    tokens = context.tokenizer.encode(
+                        text: "Translate this from \(s) to \(t):\n\(s): \(text)\n\(t):", addSpecialTokens: true)
                 case .translateGemma:
-                    let content: [[String: any Sendable]] = [[
-                        "type": "text",
-                        "source_lang_code": source == .english ? "en" : (source.baseCode == "pt" ? "pt-BR" : source.baseCode),
-                        "target_lang_code": target.rawValue,
-                        "text": text,
-                    ]]
+                    let content: [[String: any Sendable]] = [
+                        [
+                            "type": "text",
+                            "source_lang_code": source == .english
+                                ? "en" : (source.baseCode == "pt" ? "pt-BR" : source.baseCode),
+                            "target_lang_code": target.rawValue,
+                            "text": text,
+                        ]
+                    ]
                     tokens = try context.tokenizer.applyChatTemplate(messages: [["role": "user", "content": content]])
                 }
                 let input = LMInput(text: .init(tokens: MLXArray(tokens)))
@@ -60,7 +65,8 @@ public final class MLXTranslationEngine: TranslationEngine, @unchecked Sendable 
                 for await event in stream {
                     guard case .token(let id) = event else { continue }
                     out.append(id)
-                    if kind == .miLMMT, context.tokenizer.decode(tokenIds: [id], skipSpecialTokens: true).contains("\n") {
+                    if kind == .miLMMT, context.tokenizer.decode(tokenIds: [id], skipSpecialTokens: true).contains("\n")
+                    {
                         stoppedEarly = true
                         break
                     }
@@ -87,7 +93,9 @@ private actor ContainerLoader {
     func container(_ dir: URL) async throws -> ModelContainer {
         if let container { return container }
         if let loading { return try await loading.value }
-        let task = Task { try await LLMModelFactory.shared.loadContainer(from: dir, using: TransformersTokenizerLoader()) }
+        let task = Task {
+            try await LLMModelFactory.shared.loadContainer(from: dir, using: TransformersTokenizerLoader())
+        }
         loading = task
         let c = try await task.value
         container = c
@@ -148,7 +156,8 @@ struct TokenizerBridge: MLXLMCommon.Tokenizer {
         messages: [[String: any Sendable]], tools: [[String: any Sendable]]?, additionalContext: [String: any Sendable]?
     ) throws -> [Int] {
         do {
-            return try upstream.applyChatTemplate(messages: messages, tools: tools, additionalContext: additionalContext)
+            return try upstream.applyChatTemplate(
+                messages: messages, tools: tools, additionalContext: additionalContext)
         } catch Tokenizers.TokenizerError.missingChatTemplate {
             throw MLXLMCommon.TokenizerError.missingChatTemplate
         }

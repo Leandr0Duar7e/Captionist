@@ -43,15 +43,30 @@ func percentile(_ xs: [Double], _ p: Double) -> Double {
     return s[min(s.count - 1, Int(Double(s.count) * p))]
 }
 
-struct Update: Codable { var wall: Double; var words: Int; var text: String; var isFinal: Bool; var committed: String }
+struct Update: Codable {
+    var wall: Double
+    var words: Int
+    var text: String
+    var isFinal: Bool
+    var committed: String
+}
 struct Report: Codable {
-    var engine: String; var language: String; var file: String; var audioSeconds: Double; var realtime: Bool
-    var loadSeconds: Double; var processSeconds: Double; var finalText: String; var updates: [Update]; var words: [String]
+    var engine: String
+    var language: String
+    var file: String
+    var audioSeconds: Double
+    var realtime: Bool
+    var loadSeconds: Double
+    var processSeconds: Double
+    var finalText: String
+    var updates: [Update]
+    var words: [String]
 }
 
 func runASR() async throws {
     guard let lang = language(arg("lang")), let file = arg("file") else {
-        stderr("usage: asr --lang en|pt-BR|pt-PT|sv --file X.wav [--realtime] [--out report.json]"); exit(2)
+        stderr("usage: asr --lang en|pt-BR|pt-PT|sv --file X.wav [--realtime] [--out report.json]")
+        exit(2)
     }
     let factory = EngineFactory()
     let t0 = ContinuousClock.now
@@ -78,8 +93,10 @@ func runASR() async throws {
             stable += u.newStable
             tentative = u.tentative
             let shown = (stable + tentative).joined(separator: " ")
-            updates.append(Update(wall: (ContinuousClock.now - start).seconds, words: stable.count + tentative.count,
-                                  text: shown, isFinal: false, committed: stable.joined(separator: " ")))
+            updates.append(
+                Update(
+                    wall: (ContinuousClock.now - start).seconds, words: stable.count + tentative.count,
+                    text: shown, isFinal: false, committed: stable.joined(separator: " ")))
         }
         i += block
         k += 1
@@ -90,33 +107,59 @@ func runASR() async throws {
     // Same sanitizer as the pipeline (VAD-02), so scores match what the viewer sees.
     let sanitizer = TextSanitizer()
     let finalText = sanitizer.removeBlockedPhrases(sanitizer.cleanWords(stable)).joined(separator: " ")
-    updates.append(Update(wall: (ContinuousClock.now - start).seconds, words: stable.count, text: finalText, isFinal: true, committed: finalText))
+    updates.append(
+        Update(
+            wall: (ContinuousClock.now - start).seconds, words: stable.count, text: finalText, isFinal: true,
+            committed: finalText))
     let processSeconds = (ContinuousClock.now - start).seconds
     let busy = feedMs.filter { $0 > 1 }
-    stderr("\(engine.id) \(lang.rawValue): load+warm \(String(format: "%.2f", loadSeconds)) s, process \(String(format: "%.2f", processSeconds)) s for \(String(format: "%.1f", Double(samples.count) / 16000)) s audio")
-    stderr("busy feeds: n=\(busy.count) p50 \(String(format: "%.1f", percentile(busy, 0.5))) ms p90 \(String(format: "%.1f", percentile(busy, 0.9))) ms")
+    stderr(
+        "\(engine.id) \(lang.rawValue): load+warm \(String(format: "%.2f", loadSeconds)) s, process \(String(format: "%.2f", processSeconds)) s for \(String(format: "%.1f", Double(samples.count) / 16000)) s audio"
+    )
+    stderr(
+        "busy feeds: n=\(busy.count) p50 \(String(format: "%.1f", percentile(busy, 0.5))) ms p90 \(String(format: "%.1f", percentile(busy, 0.9))) ms"
+    )
     if let n = engine as? NemotronEngine {
-        stderr("nemotron encoder p50 \(String(format: "%.1f", percentile(n.encoderMs, 0.5))) ms p90 \(String(format: "%.1f", percentile(n.encoderMs, 0.9))) ms per 320 ms chunk")
+        stderr(
+            "nemotron encoder p50 \(String(format: "%.1f", percentile(n.encoderMs, 0.5))) ms p90 \(String(format: "%.1f", percentile(n.encoderMs, 0.9))) ms per 320 ms chunk"
+        )
     }
     if let w = engine as? WhisperEngine {
-        stderr("whisper decode p50 \(String(format: "%.0f", percentile(w.decodeMs, 0.5))) ms p90 \(String(format: "%.0f", percentile(w.decodeMs, 0.9))) ms per window")
+        stderr(
+            "whisper decode p50 \(String(format: "%.0f", percentile(w.decodeMs, 0.5))) ms p90 \(String(format: "%.0f", percentile(w.decodeMs, 0.9))) ms per window"
+        )
     }
     print(finalText)
     if let out = arg("out") {
-        let report = Report(engine: "lss-\(engine.id)", language: lang.rawValue, file: file, audioSeconds: Double(samples.count) / 16000,
-                            realtime: realtime, loadSeconds: loadSeconds, processSeconds: processSeconds, finalText: finalText,
-                            updates: updates, words: [])
+        let report = Report(
+            engine: "lss-\(engine.id)", language: lang.rawValue, file: file,
+            audioSeconds: Double(samples.count) / 16000,
+            realtime: realtime, loadSeconds: loadSeconds, processSeconds: processSeconds, finalText: finalText,
+            updates: updates, words: [])
         try JSONEncoder().encode(report).write(to: URL(fileURLWithPath: out))
     }
 }
 
-struct MTTask: Codable { var id: String; var src: String?; var tgt: String?; var text: String }
-struct MTResult: Codable { var id: String; var out: String; var ms: Double }
+struct MTTask: Codable {
+    var id: String
+    var src: String?
+    var tgt: String?
+    var text: String
+}
+struct MTResult: Codable {
+    var id: String
+    var out: String
+    var ms: Double
+}
 
 func runMT() async throws {
     guard let src = language(arg("src")), let tgt = language(arg("tgt")),
-          let engineName = arg("engine"), let id = TranslationEngineID(rawValue: engineName) else {
-        stderr("usage: mt --src en --tgt pt-PT --engine appleLowLatency|appleHighFidelity|miLMMT|translateGemma (--text T | --tasks F --out O)"); exit(2)
+        let engineName = arg("engine"), let id = TranslationEngineID(rawValue: engineName)
+    else {
+        stderr(
+            "usage: mt --src en --tgt pt-PT --engine appleLowLatency|appleHighFidelity|miLMMT|translateGemma (--text T | --tasks F --out O)"
+        )
+        exit(2)
     }
     let engine = EngineFactory().translationEngine(id)
     let t0 = ContinuousClock.now
@@ -142,9 +185,12 @@ func runMT() async throws {
         ms.append(dt)
         results.append(MTResult(id: task.id, out: out, ms: dt))
     }
-    stderr("\(engine.id) \(results.count) lines: p50 \(String(format: "%.0f", percentile(ms, 0.5))) ms p90 \(String(format: "%.0f", percentile(ms, 0.9))) ms")
+    stderr(
+        "\(engine.id) \(results.count) lines: p50 \(String(format: "%.0f", percentile(ms, 0.5))) ms p90 \(String(format: "%.0f", percentile(ms, 0.9))) ms"
+    )
     if let out = arg("out") {
-        let data = try results.map { String(data: try JSONEncoder().encode($0), encoding: .utf8)! }.joined(separator: "\n")
+        let data = try results.map { String(data: try JSONEncoder().encode($0), encoding: .utf8)! }.joined(
+            separator: "\n")
         try data.write(toFile: out, atomically: true, encoding: .utf8)
     }
 }
@@ -159,14 +205,21 @@ func runVAD() async throws {
     var ends = 0
     for p in probs where gate.feed([p]) { ends += 1 }
     let speech = probs.filter { $0 >= 0.5 }.count
-    print("chunks \(probs.count), speech \(String(format: "%.0f", 100 * Double(speech) / Double(max(probs.count, 1))))%, utterance ends \(ends)")
+    print(
+        "chunks \(probs.count), speech \(String(format: "%.0f", 100 * Double(speech) / Double(max(probs.count, 1))))%, utterance ends \(ends)"
+    )
 }
 
-struct PipelineLog: Codable { var t: Double; var kind: String; var text: String }
+struct PipelineLog: Codable {
+    var t: Double
+    var kind: String
+    var text: String
+}
 
 func runPipeline() async throws {
     guard let src = language(arg("src")), let file = arg("file") else {
-        stderr("usage: pipeline --src en --tgt pt-PT|none --file X.wav [--out events.json] [--fast]"); exit(2)
+        stderr("usage: pipeline --src en --tgt pt-PT|none --file X.wav [--out events.json] [--fast]")
+        exit(2)
     }
     let tgt = language(arg("tgt"))
     let mode = CaptionMode.resolve(source: src, target: tgt)
@@ -178,7 +231,7 @@ func runPipeline() async throws {
     try await speech.warmUp()
     try await vad.load()
     var plan: TranslationPlan?
-    if case let .translate(target) = mode {
+    if case .translate(let target) = mode {
         plan = try factory.translationPlan(from: src, to: target)
         if let plan {
             try await plan.commit.prepare(from: src, to: target)
@@ -196,7 +249,8 @@ func runPipeline() async throws {
         config: .init(source: src, mode: mode), audio: source, speech: speech, vad: vad, plan: plan,
         onCaption: { state in
             let t = (ContinuousClock.now - start).seconds
-            let text = state.lines.map { l in l.committed + (l.provisional.isEmpty ? "" : " ‹\(l.provisional)›") }.joined(separator: " | ")
+            let text = state.lines.map { l in l.committed + (l.provisional.isEmpty ? "" : " ‹\(l.provisional)›") }
+                .joined(separator: " | ")
             print(String(format: "%7.2f  ", t) + text)
             log.add(PipelineLog(t: t, kind: "caption", text: text))
         },

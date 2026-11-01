@@ -12,8 +12,10 @@ func check(_ status: OSStatus, _ what: String) throws {
     if status != noErr { throw CoreAudioError(status: status, what: what) }
 }
 
-func address(_ selector: AudioObjectPropertySelector,
-             scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) -> AudioObjectPropertyAddress {
+func address(
+    _ selector: AudioObjectPropertySelector,
+    scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal
+) -> AudioObjectPropertyAddress {
     AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
 }
 
@@ -27,8 +29,9 @@ func getProperty<T>(_ object: AudioObjectID, _ selector: AudioObjectPropertySele
 
 enum CoreAudioQuery {
     static func defaultOutputDevice() throws -> AudioObjectID {
-        try getProperty(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultSystemOutputDevice,
-                        AudioObjectID(kAudioObjectUnknown))
+        try getProperty(
+            AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultSystemOutputDevice,
+            AudioObjectID(kAudioObjectUnknown))
     }
 
     static func deviceUID(_ device: AudioObjectID) throws -> String {
@@ -44,8 +47,9 @@ enum CoreAudioQuery {
         var pid = pid
         var obj = AudioObjectID(kAudioObjectUnknown)
         var size = UInt32(MemoryLayout<AudioObjectID>.size)
-        let status = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr,
-                                                UInt32(MemoryLayout<pid_t>.size), &pid, &size, &obj)
+        let status = AudioObjectGetPropertyData(
+            AudioObjectID(kAudioObjectSystemObject), &addr,
+            UInt32(MemoryLayout<pid_t>.size), &pid, &size, &obj)
         return status == noErr && obj != kAudioObjectUnknown ? obj : nil
     }
 

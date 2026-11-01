@@ -29,7 +29,8 @@ public struct TranslationPlan: Sendable {
 
     public init(commit: any TranslationEngine, draft: (any TranslationEngine)? = nil) throws {
         if let draft, draft.id != commit.id,
-           draft.hardware == .appleTranslation, commit.hardware == .appleTranslation {
+            draft.hardware == .appleTranslation, commit.hardware == .appleTranslation
+        {
             throw TranslationPlanError.twoAppleModes
         }
         self.commit = commit

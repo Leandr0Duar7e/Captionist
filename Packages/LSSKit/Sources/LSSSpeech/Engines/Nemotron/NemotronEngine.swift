@@ -60,16 +60,23 @@ public final class NemotronEngine: SpeechEngine, @unchecked Sendable {
         encoder = try MLModel(contentsOf: modelDir.appendingPathComponent("encoder.mlmodelc"), configuration: cfg)
         decoder = try MLModel(contentsOf: modelDir.appendingPathComponent("decoder.mlmodelc"), configuration: cfg)
         joint = try MLModel(contentsOf: modelDir.appendingPathComponent("joint.mlmodelc"), configuration: cfg)
-        let config = try JSONSerialization.jsonObject(with: Data(contentsOf: modelDir.appendingPathComponent("config.json"))) as? [String: Any]
+        let config =
+            try JSONSerialization.jsonObject(with: Data(contentsOf: modelDir.appendingPathComponent("config.json")))
+            as? [String: Any]
         blank = config?["blankTokenId"] as? Int ?? 13087
         // vocab.json only, never tokenizer.model (D-23).
-        let rawVocab = try JSONSerialization.jsonObject(with: Data(contentsOf: modelDir.appendingPathComponent("vocab.json"))) as? [String: String] ?? [:]
+        let rawVocab =
+            try JSONSerialization.jsonObject(with: Data(contentsOf: modelDir.appendingPathComponent("vocab.json")))
+            as? [String: String] ?? [:]
         vocab = Dictionary(uniqueKeysWithValues: rawVocab.compactMap { k, v in Int(k).map { ($0, v) } })
-        let langs = try JSONSerialization.jsonObject(with: Data(contentsOf: modelDir.appendingPathComponent("languages.json"))) as? [String: Any]
+        let langs =
+            try JSONSerialization.jsonObject(with: Data(contentsOf: modelDir.appendingPathComponent("languages.json")))
+            as? [String: Any]
         let slots = langs?["promptDictionary"] as? [String: Int] ?? [:]
         let code = language == .english ? "en-US" : language.rawValue
         guard let slot = slots[code] ?? slots[language.baseCode] else {
-            throw NSError(domain: "Nemotron", code: 1, userInfo: [NSLocalizedDescriptionKey: "no prompt slot for \(code)"])
+            throw NSError(
+                domain: "Nemotron", code: 1, userInfo: [NSLocalizedDescriptionKey: "no prompt slot for \(code)"])
         }
         langMask = try Self.zeros([1, 128], .float32)
         langMask[slot] = 1
@@ -78,7 +85,8 @@ public final class NemotronEngine: SpeechEngine, @unchecked Sendable {
         lengthInput = try Self.zeros([1], .int32)
         lengthInput[0] = NSNumber(value: melFrames)
         try resetState()
-        log.info("loaded \(self.modelDir.lastPathComponent, privacy: .public) for \(code, privacy: .public), slot \(slot)")
+        log.info(
+            "loaded \(self.modelDir.lastPathComponent, privacy: .public) for \(code, privacy: .public), slot \(slot)")
     }
 
     public func warmUp() async throws {
@@ -142,7 +150,8 @@ public final class NemotronEngine: SpeechEngine, @unchecked Sendable {
         }
         trimAudio()
         guard changed else { return TranscriptUpdate() }
-        return TranscriptUpdate(newStable: stable.filter { !$0.isEmpty }, tentative: currentWord.isEmpty ? [] : [currentWord])
+        return TranscriptUpdate(
+            newStable: stable.filter { !$0.isEmpty }, tentative: currentWord.isEmpty ? [] : [currentWord])
     }
 
     private func resetState() throws {
@@ -182,7 +191,8 @@ public final class NemotronEngine: SpeechEngine, @unchecked Sendable {
         var seg = [Float](repeating: 0, count: chunkSamples + 352)
         for i in 0..<seg.count where start + i >= 0 { seg[i] = sample(start + i) }
         let last: Float = start - 1 >= 0 ? sample(start - 1) : 0
-        let r = mel.computeFlatTransposed(audio: seg, lastAudioSample: last, paddingMode: .prePadded, expectedFrameCount: melFrames)
+        let r = mel.computeFlatTransposed(
+            audio: seg, lastAudioSample: last, paddingMode: .prePadded, expectedFrameCount: melFrames)
         let floor = Foundation.log(powf(2, -24))
         for t in 0..<melFrames {
             for m in 0..<128 {
@@ -218,9 +228,10 @@ public final class NemotronEngine: SpeechEngine, @unchecked Sendable {
             for d in 0..<1024 { fp[d] = Float16(Self.value(enc, t * s1 + d * s2)) }
             var symbols = 0
             while symbols < 10 {
-                let j = try joint.prediction(from: MLDictionaryFeatureProvider(dictionary: [
-                    "decoder_output": decOut!, "encoder_output": frame!,
-                ]))
+                let j = try joint.prediction(
+                    from: MLDictionaryFeatureProvider(dictionary: [
+                        "decoder_output": decOut!, "encoder_output": frame!,
+                    ]))
                 let tok = Self.argmax(j.featureValue(for: "logits")!.multiArrayValue!)
                 if tok == blank { break }
                 symbols += 1
@@ -235,7 +246,8 @@ public final class NemotronEngine: SpeechEngine, @unchecked Sendable {
 
     private func runDecoder(token: Int) throws {
         tokenInput[0] = NSNumber(value: token)
-        let out = try decoder.prediction(from: MLDictionaryFeatureProvider(dictionary: ["token": tokenInput!, "h": h!, "c": c!]))
+        let out = try decoder.prediction(
+            from: MLDictionaryFeatureProvider(dictionary: ["token": tokenInput!, "h": h!, "c": c!]))
         decOut = out.featureValue(for: "decoder_output")!.multiArrayValue!
         h = out.featureValue(for: "h_out")!.multiArrayValue!
         c = out.featureValue(for: "c_out")!.multiArrayValue!
@@ -264,9 +276,21 @@ public final class NemotronEngine: SpeechEngine, @unchecked Sendable {
         var bestV = -Float.infinity
         if a.dataType == .float16 {
             let p = a.dataPointer.assumingMemoryBound(to: Float16.self)
-            for i in 0..<n { let v = Float(p[i]); if v > bestV { bestV = v; best = i } }
+            for i in 0..<n {
+                let v = Float(p[i])
+                if v > bestV {
+                    bestV = v
+                    best = i
+                }
+            }
         } else {
-            for i in 0..<n { let v = value(a, i); if v > bestV { bestV = v; best = i } }
+            for i in 0..<n {
+                let v = value(a, i)
+                if v > bestV {
+                    bestV = v
+                    best = i
+                }
+            }
         }
         return best
     }

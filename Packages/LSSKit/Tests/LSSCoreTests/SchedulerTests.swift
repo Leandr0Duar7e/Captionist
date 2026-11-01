@@ -1,5 +1,6 @@
-import Testing
 import Foundation
+import Testing
+
 @testable import LSSCore
 
 /// Fake engine: returns "<id>(text)" after `delay`; can hang.
@@ -31,7 +32,9 @@ final class FakeEngine: TranslationEngine, @unchecked Sendable {
     }
 }
 
-func collect(_ s: TranslationScheduler, until done: @escaping ([SchedulerOutput]) -> Bool, timeout: Duration = .seconds(5)) async -> [SchedulerOutput] {
+func collect(
+    _ s: TranslationScheduler, until done: @escaping ([SchedulerOutput]) -> Bool, timeout: Duration = .seconds(5)
+) async -> [SchedulerOutput] {
     var out: [SchedulerOutput] = []
     let deadline = ContinuousClock.now + timeout
     for await o in s.outputs {
@@ -54,15 +57,21 @@ struct SchedulerTests {
         await s.start()
         await s.submit(clauses: clauses(["one,", "two,", "three."]))
         let out = await collect(s) { $0.count >= 3 }
-        #expect(out == [.committed(clause: 0, text: "c(one,)"), .committed(clause: 1, text: "c(two,)"), .committed(clause: 2, text: "c(three.)")])
+        #expect(
+            out == [
+                .committed(clause: 0, text: "c(one,)"), .committed(clause: 1, text: "c(two,)"),
+                .committed(clause: 2, text: "c(three.)"),
+            ])
         #expect(e.calls == ["one,", "two,", "three."])
         await s.stop()
     }
 
     @Test("Draft lane: newest request wins")
     func latestWins() async throws {
-        let c = FakeEngine("c"), d = FakeEngine("d", delay: .milliseconds(100))
-        let s = TranslationScheduler(plan: try TranslationPlan(commit: c, draft: d), source: .english, target: .portuguesePT)
+        let c = FakeEngine("c")
+        let d = FakeEngine("d", delay: .milliseconds(100))
+        let s = TranslationScheduler(
+            plan: try TranslationPlan(commit: c, draft: d), source: .english, target: .portuguesePT)
         await s.start()
         await s.submitDraft(fromClause: 0, text: "a")
         try await Task.sleep(for: .milliseconds(20))
@@ -88,9 +97,11 @@ struct SchedulerTests {
 
     @Test("MT-06: a hung commit engine falls back to the draft engine within the deadline")
     func deadline() async throws {
-        let c = FakeEngine("c", hangs: true), d = FakeEngine("d")
-        let s = TranslationScheduler(plan: try TranslationPlan(commit: c, draft: d), source: .english, target: .portuguesePT,
-                                     deadline: .milliseconds(300))
+        let c = FakeEngine("c", hangs: true)
+        let d = FakeEngine("d")
+        let s = TranslationScheduler(
+            plan: try TranslationPlan(commit: c, draft: d), source: .english, target: .portuguesePT,
+            deadline: .milliseconds(300))
         await s.start()
         let t0 = ContinuousClock.now
         await s.submit(clauses: clauses(["stuck."]))
@@ -111,8 +122,10 @@ struct SchedulerTests {
 
     @Test("LAT-01: with a 300 ms engine and a word every 150 ms, at most 1 clause waits")
     func queueStaysShort() async throws {
-        let c = FakeEngine("c", delay: .milliseconds(120)), d = FakeEngine("d", delay: .milliseconds(20))
-        let s = TranslationScheduler(plan: try TranslationPlan(commit: c, draft: d), source: .english, target: .portuguesePT)
+        let c = FakeEngine("c", delay: .milliseconds(120))
+        let d = FakeEngine("d", delay: .milliseconds(20))
+        let s = TranslationScheduler(
+            plan: try TranslationPlan(commit: c, draft: d), source: .english, target: .portuguesePT)
         await s.start()
         var seg = ClauseSegmenter()
         for i in 0..<48 {

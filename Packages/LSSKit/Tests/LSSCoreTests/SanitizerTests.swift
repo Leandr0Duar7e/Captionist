@@ -1,4 +1,5 @@
 import Testing
+
 @testable import LSSCore
 
 @Suite("VAD-02: text sanitizer")
@@ -25,7 +26,8 @@ struct SanitizerTests {
     @Test("Repetition loops collapse, ordinary repeats stay")
     func loops() {
         #expect(s.collapseRepeats(["the", "the", "the", "the", "end"]) == ["the", "end"])
-        #expect(s.collapseRepeats("I mean I mean I mean so".split(separator: " ").map(String.init)) == ["I", "mean", "so"])
+        #expect(
+            s.collapseRepeats("I mean I mean I mean so".split(separator: " ").map(String.init)) == ["I", "mean", "so"])
         #expect(s.collapseRepeats(["very", "very", "good"]) == ["very", "very", "good"])
     }
 

@@ -11,7 +11,9 @@ public enum EngineMatrix {
     }
 
     /// (commit, draft). A nil draft means the commit engine also drafts.
-    public static func translation(from source: Language, to target: Language) -> (commit: TranslationEngineID, draft: TranslationEngineID?)? {
+    public static func translation(from source: Language, to target: Language) -> (
+        commit: TranslationEngineID, draft: TranslationEngineID?
+    )? {
         if target.isSameLanguage(as: source) { return nil }
         switch (source.baseCode, target) {
         case ("en", .portuguesePT): return (.translateGemma, .appleLowLatency)

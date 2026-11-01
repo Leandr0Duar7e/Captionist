@@ -58,8 +58,9 @@ public struct ClauseSegmenter: Sendable {
     }
 
     private mutating func close(through i: Int) -> Clause {
-        let clause = Clause(index: clauses.count, text: words[unitStart...i].joined(separator: " "),
-                            words: unitStart..<(i + 1))
+        let clause = Clause(
+            index: clauses.count, text: words[unitStart...i].joined(separator: " "),
+            words: unitStart..<(i + 1))
         clauses.append(clause)
         unitStart = i + 1
         return clause

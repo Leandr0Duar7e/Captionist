@@ -7,6 +7,7 @@ scripts/convert-nemotron.sh with `xcrun coremlc compile`.
 
 Usage: convert.py --nemo <file.nemo> --out <model dir> --work <mlpackage dir> [--hf-revision SHA]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -24,8 +25,15 @@ import torch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import (  # noqa: E402
-    ATT_CONTEXT, MEL_FRAMES, PRE_CACHE, DecoderStep, EncoderStep, JointStep, initial_encoder_state,
-    language_mask, load_model,
+    ATT_CONTEXT,
+    MEL_FRAMES,
+    PRE_CACHE,
+    DecoderStep,
+    EncoderStep,
+    JointStep,
+    initial_encoder_state,
+    language_mask,
+    load_model,
 )
 
 HF_REPO = "nvidia/nemotron-3.5-asr-streaming-0.6b"
@@ -48,7 +56,8 @@ def set_meta(mlmodel, what, revision):
     mlmodel.author = "LocalSoundSubtitles self-conversion (scripts/convert-nemotron.sh)"
     mlmodel.license = "OpenMDW-1.1 (upstream NVIDIA model license)"
     mlmodel.short_description = (
-        f"{HF_REPO}@{revision} {what}, cache-aware streaming att_context_size={ATT_CONTEXT} (320 ms chunks)")
+        f"{HF_REPO}@{revision} {what}, cache-aware streaming att_context_size={ATT_CONTEXT} (320 ms chunks)"
+    )
     mlmodel.user_defined_metadata["source"] = f"https://huggingface.co/{HF_REPO}"
     mlmodel.user_defined_metadata["source_revision"] = revision
     mlmodel.user_defined_metadata["att_context_size"] = json.dumps(ATT_CONTEXT)
@@ -58,8 +67,15 @@ def convert_encoder(model, revision):
     wrapper = EncoderStep(model).eval()
     pre, cc, ct_, cl = initial_encoder_state(model)
     torch.manual_seed(0)
-    ex = (torch.randn(1, 128, MEL_FRAMES), torch.tensor([MEL_FRAMES], dtype=torch.int32), pre, cc, ct_, cl,
-          language_mask(0))
+    ex = (
+        torch.randn(1, 128, MEL_FRAMES),
+        torch.tensor([MEL_FRAMES], dtype=torch.int32),
+        pre,
+        cc,
+        ct_,
+        cl,
+        language_mask(0),
+    )
     with torch.no_grad():
         traced = torch.jit.trace(wrapper, ex, strict=False, check_trace=False)
     f32, i32, f16 = np.float32, np.int32, np.float16
@@ -76,8 +92,11 @@ def convert_encoder(model, revision):
             tt("language_mask", (1, 128), f32),
         ],
         outputs=[
-            out("encoded_output", f16), out("encoded_length", i32), out("new_pre_cache", f16),
-            out("new_cache_last_channel", f16), out("new_cache_last_time", f16),
+            out("encoded_output", f16),
+            out("encoded_length", i32),
+            out("new_pre_cache", f16),
+            out("new_cache_last_channel", f16),
+            out("new_cache_last_time", f16),
             out("new_cache_last_channel_len", i32),
         ],
         compute_precision=ct.precision.FLOAT16,
@@ -85,8 +104,11 @@ def convert_encoder(model, revision):
         compute_units=ct.ComputeUnit.ALL,
     )
     log("palettizing encoder weights to 8-bit per-tensor k-means LUT")
-    cfg = cto.OptimizationConfig(global_config=cto.OpPalettizerConfig(
-        mode="kmeans", nbits=8, granularity="per_tensor", weight_threshold=2048, num_kmeans_workers=8))
+    cfg = cto.OptimizationConfig(
+        global_config=cto.OpPalettizerConfig(
+            mode="kmeans", nbits=8, granularity="per_tensor", weight_threshold=2048, num_kmeans_workers=8
+        )
+    )
     ml = cto.palettize_weights(ml, cfg)
     set_meta(ml, "encoder (INT8-palettized)", revision)
     return ml
@@ -176,8 +198,11 @@ def write_sidecars(model, nemo_path, out_dir, revision):
         f.write("\n")
 
     prompts = {str(k): int(v) for k, v in cfg.model_defaults.prompt_dictionary.items()}
-    languages = {"numPrompts": int(cfg.model_defaults.num_prompts), "promptDictionary": prompts,
-                 "autoSlot": prompts["auto"]}
+    languages = {
+        "numPrompts": int(cfg.model_defaults.num_prompts),
+        "promptDictionary": prompts,
+        "autoSlot": prompts["auto"],
+    }
     with open(os.path.join(out_dir, "languages.json"), "w") as f:
         json.dump(languages, f, indent=2, ensure_ascii=False)
         f.write("\n")

@@ -15,9 +15,10 @@ public struct EngineFactory: Sendable {
     public func speechEngine(for source: Language) throws -> any SpeechEngine {
         switch EngineMatrix.speech(for: source) {
         case .nemotron320:
-            let dir: URL = switch try registry.nemotron() {
-            case .own(let u), .reference(let u): u
-            }
+            let dir: URL =
+                switch try registry.nemotron() {
+                case .own(let u), .reference(let u): u
+                }
             return NemotronEngine(modelDir: dir, language: source)
         case .whisperKBSmall:
             return WhisperEngine(modelPath: registry.kbWhisperSmall, language: source)

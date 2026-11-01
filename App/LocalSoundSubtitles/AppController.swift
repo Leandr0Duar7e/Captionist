@@ -45,7 +45,9 @@ final class AppController {
     private static func loadSelection() -> MenuBarController.Selection {
         let d = UserDefaults.standard
         let source = d.string(forKey: "source").flatMap(Language.init(rawValue:)) ?? .english
-        let target: Language? = d.object(forKey: "target") == nil ? .portuguesePT : d.string(forKey: "target").flatMap(Language.init(rawValue:))
+        let target: Language? =
+            d.object(forKey: "target") == nil
+            ? .portuguesePT : d.string(forKey: "target").flatMap(Language.init(rawValue:))
         return .init(enabled: d.object(forKey: "enabled") as? Bool ?? true, source: source, target: target)
     }
 
@@ -105,7 +107,8 @@ final class AppController {
                 Task { @MainActor in AppController.handle(event, model: model, menu: menu) }
             }
             let p = PipelineCoordinator(
-                config: .init(source: selection.source, mode: mode), audio: capture, speech: speech, vad: vad, plan: plan,
+                config: .init(source: selection.source, mode: mode), audio: capture, speech: speech, vad: vad,
+                plan: plan,
                 onCaption: { state in await MainActor.run { model.state = state } },
                 onEvent: { [log] event in
                     if case .error(let e) = event { log.error("\(e, privacy: .public)") }
@@ -150,7 +153,8 @@ final class AppController {
     private static func handle(_ event: SystemAudioCapture.Event, model: CaptionModel, menu: MenuBarController) {
         switch event {
         case .silentWhilePlaying:
-            model.status = "No sound captured. Allow LocalSoundSubtitles in System Settings › Privacy & Security › Screen & System Audio Recording."
+            model.status =
+                "No sound captured. Allow LocalSoundSubtitles in System Settings › Privacy & Security › Screen & System Audio Recording."
         case .recovered:
             model.status = nil
         case .failed(let e):

@@ -1,4 +1,5 @@
 import Testing
+
 @testable import LSSCore
 
 @Suite("DISP: caption stabilizer")
@@ -36,7 +37,10 @@ struct StabilizerTests {
 
     @Test("DISP-02: provisional tail drops ending punctuation and masks the last word")
     func provisional() {
-        #expect(CaptionStabilizer.provisional("antes que seja tarde demais.", maskLastWordFrom: 4) == ["antes", "que", "seja", "tarde"])
+        #expect(
+            CaptionStabilizer.provisional("antes que seja tarde demais.", maskLastWordFrom: 4) == [
+                "antes", "que", "seja", "tarde",
+            ])
         #expect(CaptionStabilizer.provisional("Olá.", maskLastWordFrom: 4) == ["Olá"])
     }
 

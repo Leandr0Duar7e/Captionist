@@ -15,6 +15,7 @@ Streaming I/O (one call per 512-sample chunk):
   -> prob      [1, 1] fp32   speech probability of the 512-sample chunk
   -> state_out [2, 1, 128] fp32
 """
+
 import argparse
 import hashlib
 import json
@@ -61,13 +62,20 @@ class SileroVAD16k(nn.Module):
         sd = jit_model.state_dict()
         m = {
             "stft_basis": "stft.forward_basis_buffer",
-            "conv0.weight": "encoder.0.reparam_conv.weight", "conv0.bias": "encoder.0.reparam_conv.bias",
-            "conv1.weight": "encoder.1.reparam_conv.weight", "conv1.bias": "encoder.1.reparam_conv.bias",
-            "conv2.weight": "encoder.2.reparam_conv.weight", "conv2.bias": "encoder.2.reparam_conv.bias",
-            "conv3.weight": "encoder.3.reparam_conv.weight", "conv3.bias": "encoder.3.reparam_conv.bias",
-            "w_ih": "decoder.rnn.weight_ih", "w_hh": "decoder.rnn.weight_hh",
-            "b_ih": "decoder.rnn.bias_ih", "b_hh": "decoder.rnn.bias_hh",
-            "out_conv.weight": "decoder.decoder.2.weight", "out_conv.bias": "decoder.decoder.2.bias",
+            "conv0.weight": "encoder.0.reparam_conv.weight",
+            "conv0.bias": "encoder.0.reparam_conv.bias",
+            "conv1.weight": "encoder.1.reparam_conv.weight",
+            "conv1.bias": "encoder.1.reparam_conv.bias",
+            "conv2.weight": "encoder.2.reparam_conv.weight",
+            "conv2.bias": "encoder.2.reparam_conv.bias",
+            "conv3.weight": "encoder.3.reparam_conv.weight",
+            "conv3.bias": "encoder.3.reparam_conv.bias",
+            "w_ih": "decoder.rnn.weight_ih",
+            "w_hh": "decoder.rnn.weight_hh",
+            "b_ih": "decoder.rnn.bias_ih",
+            "b_hh": "decoder.rnn.bias_hh",
+            "out_conv.weight": "decoder.decoder.2.weight",
+            "out_conv.bias": "decoder.decoder.2.bias",
         }
         assert set(sd.keys()) == set(m.values()), sorted(sd.keys())
         self.load_state_dict({k: sd[v].detach().clone().float() for k, v in m.items()}, strict=True)
@@ -75,26 +83,26 @@ class SileroVAD16k(nn.Module):
 
     def forward(self, audio, state):
         # STFT magnitude: reflect-pad 64 on the right, conv with the fixed Fourier basis.
-        x = F.pad(audio, (0, CONTEXT), mode="reflect").unsqueeze(1)      # [1,1,640]
-        x = F.conv1d(x, self.stft_basis, None, stride=HOP)                 # [1,258,4]
+        x = F.pad(audio, (0, CONTEXT), mode="reflect").unsqueeze(1)  # [1,1,640]
+        x = F.conv1d(x, self.stft_basis, None, stride=HOP)  # [1,258,4]
         re, im = x[:, :CUTOFF, :], x[:, CUTOFF:, :]
-        x = torch.sqrt(re * re + im * im)                                  # [1,129,4]
+        x = torch.sqrt(re * re + im * im)  # [1,129,4]
         # Encoder (reparam convs + ReLU; SE is Identity in the JIT)
         x = F.relu(self.conv0(x))
         x = F.relu(self.conv1(x))
         x = F.relu(self.conv2(x))
-        x = F.relu(self.conv3(x))                                          # [1,128,1]
-        x = x.squeeze(-1)                                                  # [1,128]
+        x = F.relu(self.conv3(x))  # [1,128,1]
+        x = x.squeeze(-1)  # [1,128]
         # LSTMCell (torch gate order i, f, g, o)
         h0, c0 = state[0], state[1]
         gates = x @ self.w_ih.t() + self.b_ih + h0 @ self.w_hh.t() + self.b_hh
         i, f, g, o = torch.split(gates, HIDDEN, dim=1)
         c = torch.sigmoid(f) * c0 + torch.sigmoid(i) * torch.tanh(g)
         h = torch.sigmoid(o) * torch.tanh(c)
-        state_out = torch.stack([h, c])                                    # [2,1,128]
+        state_out = torch.stack([h, c])  # [2,1,128]
         # Decoder: (Dropout) ReLU -> 1x1 conv -> sigmoid -> mean over time (T=1)
-        y = torch.sigmoid(self.out_conv(F.relu(h.unsqueeze(-1))))          # [1,1,1]
-        prob = y.squeeze(1).mean(dim=1, keepdim=True)                      # [1,1]
+        y = torch.sigmoid(self.out_conv(F.relu(h.unsqueeze(-1))))  # [1,1,1]
+        prob = y.squeeze(1).mean(dim=1, keepdim=True)  # [1,1]
         return prob, state_out
 
 
@@ -139,10 +147,10 @@ def main():
     print(f"official silero_vad.jit sha256 OK ({JIT_SHA256[:12]}...)")
 
     torch.manual_seed(0)
-    jit = load_silero_vad()          # official wrapper (8k + 16k)
-    jit16 = jit._model               # 16 kHz VADRNNJIT
+    jit = load_silero_vad()  # official wrapper (8k + 16k)
+    jit16 = jit._model  # 16 kHz VADRNNJIT
     model = SileroVAD16k().eval()
-    mapping = model.load_from_jit(jit16)
+    model.load_from_jit(jit16)
 
     # Informational: compare with the 16k safetensors (tinygrad names) shipped in the same release.
     # In v6.2.3 these weights DIFFER from the JIT/ONNX ones (the safetensors file is not the
@@ -150,17 +158,25 @@ def main():
     # the official get_speech_timestamps()/VADIterator use, and validate.py confirms JIT == ONNX.
     assert sha256(st_path) == SAFETENSORS_SHA256, "silero_vad_16k.safetensors mismatch"
     st = read_safetensors(st_path)
-    st_names = {"stft_basis": "stft_conv.weight", "w_ih": "lstm_cell.weight_ih", "w_hh": "lstm_cell.weight_hh",
-                "b_ih": "lstm_cell.bias_ih", "b_hh": "lstm_cell.bias_hh",
-                "out_conv.weight": "final_conv.weight", "out_conv.bias": "final_conv.bias"}
+    st_names = {
+        "stft_basis": "stft_conv.weight",
+        "w_ih": "lstm_cell.weight_ih",
+        "w_hh": "lstm_cell.weight_hh",
+        "b_ih": "lstm_cell.bias_ih",
+        "b_hh": "lstm_cell.bias_hh",
+        "out_conv.weight": "final_conv.weight",
+        "out_conv.bias": "final_conv.bias",
+    }
     for i in range(4):
         for t in ("weight", "bias"):
             st_names[f"conv{i}.{t}"] = f"conv{i + 1}.{t}"
     assert set(st_names.values()) == set(st.keys())
     ours = model.state_dict()
     worst = max(float(np.abs(st[v] - ours[k].numpy()).max()) for k, v in st_names.items())
-    print(f"(info) JIT weights vs silero_vad_16k.safetensors: {len(st_names)} tensors, max abs diff {worst:g}"
-          " -> safetensors is a different checkpoint; using the JIT weights")
+    print(
+        f"(info) JIT weights vs silero_vad_16k.safetensors: {len(st_names)} tensors, max abs diff {worst:g}"
+        " -> safetensors is a different checkpoint; using the JIT weights"
+    )
 
     # Re-implementation vs JIT submodule on random streaming input.
     with torch.no_grad():
@@ -169,7 +185,7 @@ def main():
         for _ in range(200):
             a = torch.randn(1, CHUNK + CONTEXT) * 0.1
             p_ref, s_ref = jit16(a, st_ref)
-            p_our, s_our = model(a, st_ref)   # same input state, so errors don't compound
+            p_our, s_our = model(a, st_ref)  # same input state, so errors don't compound
             dp = max(dp, float((p_ref - p_our).abs().max()))
             ds = max(ds, float(((s_ref - s_our).abs() / (1 + s_ref.abs())).max()))
             st_ref = s_ref
@@ -182,10 +198,11 @@ def main():
 
     mlmodel = ct.convert(
         traced,
-        inputs=[ct.TensorType(name="audio", shape=(1, CHUNK + CONTEXT), dtype=np.float32),
-                ct.TensorType(name="state_in", shape=(2, 1, HIDDEN), dtype=np.float32)],
-        outputs=[ct.TensorType(name="prob", dtype=np.float32),
-                 ct.TensorType(name="state_out", dtype=np.float32)],
+        inputs=[
+            ct.TensorType(name="audio", shape=(1, CHUNK + CONTEXT), dtype=np.float32),
+            ct.TensorType(name="state_in", shape=(2, 1, HIDDEN), dtype=np.float32),
+        ],
+        outputs=[ct.TensorType(name="prob", dtype=np.float32), ct.TensorType(name="state_out", dtype=np.float32)],
         convert_to="mlprogram",
         compute_precision=ct.precision.FLOAT32,
         compute_units=ct.ComputeUnit.CPU_ONLY,
@@ -193,18 +210,27 @@ def main():
     )
     mlmodel.short_description = (
         f"Silero VAD v{SILERO_VERSION} (16 kHz), converted by LocalSoundSubtitles from the official "
-        f"snakers4 silero_vad.jit (commit {UPSTREAM_COMMIT[:7]}). One call per 512-sample chunk.")
+        f"snakers4 silero_vad.jit (commit {UPSTREAM_COMMIT[:7]}). One call per 512-sample chunk."
+    )
     mlmodel.author = "snakers4/silero-vad (MIT); Core ML conversion: LocalSoundSubtitles"
     mlmodel.license = "MIT"
     mlmodel.version = SILERO_VERSION
-    mlmodel.input_description["audio"] = "[1,576] fp32 @16 kHz: 64 context samples (last 64 of the previous input; zeros at start) + 512 new samples"
+    mlmodel.input_description["audio"] = (
+        "[1,576] fp32 @16 kHz: 64 context samples (last 64 of the previous input; zeros at start) + 512 new samples"
+    )
     mlmodel.input_description["state_in"] = "[2,1,128] fp32 LSTM (h,c); zeros at stream start, else previous state_out"
     mlmodel.output_description["prob"] = "[1,1] speech probability for the 512 new samples"
     mlmodel.output_description["state_out"] = "[2,1,128] new LSTM state, feed back as `state_in`"
-    mlmodel.user_defined_metadata.update({
-        "silero_vad_version": SILERO_VERSION, "upstream_commit": UPSTREAM_COMMIT,
-        "source_jit_sha256": JIT_SHA256, "sample_rate": str(SR),
-        "chunk_samples": str(CHUNK), "context_samples": str(CONTEXT)})
+    mlmodel.user_defined_metadata.update(
+        {
+            "silero_vad_version": SILERO_VERSION,
+            "upstream_commit": UPSTREAM_COMMIT,
+            "source_jit_sha256": JIT_SHA256,
+            "sample_rate": str(SR),
+            "chunk_samples": str(CHUNK),
+            "context_samples": str(CONTEXT),
+        }
+    )
     # Reproducible output: drop the conversion date (the run script also sets PYTHONHASHSEED=0
     # so protobuf map ordering is stable).
     ud = mlmodel.user_defined_metadata
@@ -215,6 +241,7 @@ def main():
     pkg = os.path.join(args.out_dir, "silero_vad.mlpackage")
     if os.path.exists(pkg):
         import shutil
+
         shutil.rmtree(pkg)
     mlmodel.save(pkg)
 
@@ -239,19 +266,27 @@ def main():
         "source_file": "src/silero_vad/data/silero_vad.jit (16 kHz submodule `_model`)",
         "source_sha256": JIT_SHA256,
         "license": "MIT",
-        "converted_with": {"torch": torch.__version__, "coremltools": ct.__version__,
-                           "python": sys.version.split()[0]},
+        "converted_with": {"torch": torch.__version__, "coremltools": ct.__version__, "python": sys.version.split()[0]},
         "sample_rate": SR,
         "chunk_samples": CHUNK,
         "context_samples": CONTEXT,
         "input_samples": CHUNK + CONTEXT,
-        "inputs": {"audio": {"shape": [1, CHUNK + CONTEXT], "dtype": "float32"},
-                   "state_in": {"shape": [2, 1, HIDDEN], "dtype": "float32"}},
-        "outputs": {"prob": {"shape": [1, 1], "dtype": "float32"},
-                    "state_out": {"shape": [2, 1, HIDDEN], "dtype": "float32"}},
+        "inputs": {
+            "audio": {"shape": [1, CHUNK + CONTEXT], "dtype": "float32"},
+            "state_in": {"shape": [2, 1, HIDDEN], "dtype": "float32"},
+        },
+        "outputs": {
+            "prob": {"shape": [1, 1], "dtype": "float32"},
+            "state_out": {"shape": [2, 1, HIDDEN], "dtype": "float32"},
+        },
         "compute_units": "cpuOnly",
-        "thresholds": {"threshold": 0.5, "neg_threshold": 0.35, "min_speech_ms": 250,
-                       "min_silence_ms": 100, "speech_pad_ms": 30},
+        "thresholds": {
+            "threshold": 0.5,
+            "neg_threshold": 0.35,
+            "min_speech_ms": 250,
+            "min_silence_ms": 100,
+            "speech_pad_ms": 30,
+        },
     }
     with open(os.path.join(args.out_dir, "config.json"), "w") as f:
         json.dump(config, f, indent=2)

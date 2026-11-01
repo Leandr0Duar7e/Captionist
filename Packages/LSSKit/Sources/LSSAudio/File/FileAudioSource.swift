@@ -19,7 +19,9 @@ public final class FileAudioSource: AudioSource, @unchecked Sendable {
     public static func readMono16k(_ url: URL) throws -> [Float] {
         let file = try AVAudioFile(forReading: url)
         let inFmt = file.processingFormat
-        guard let buf = AVAudioPCMBuffer(pcmFormat: inFmt, frameCapacity: AVAudioFrameCount(file.length)) else { return [] }
+        guard let buf = AVAudioPCMBuffer(pcmFormat: inFmt, frameCapacity: AVAudioFrameCount(file.length)) else {
+            return []
+        }
         try file.read(into: buf)
         let ch = Int(inFmt.channelCount)
         let n = Int(buf.frameLength)
@@ -46,7 +48,9 @@ public final class FileAudioSource: AudioSource, @unchecked Sendable {
                 cont.yield(Array(samples[i..<min(i + block, samples.count)]))
                 i += block
                 k += 1
-                if realTime { try? await Task.sleep(until: start + .seconds(Double(k) * blockSeconds), clock: .continuous) }
+                if realTime {
+                    try? await Task.sleep(until: start + .seconds(Double(k) * blockSeconds), clock: .continuous)
+                }
             }
             cont.finish()
         }

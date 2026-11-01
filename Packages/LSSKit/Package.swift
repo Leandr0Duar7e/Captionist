@@ -26,18 +26,22 @@ let package = Package(
         .target(name: "LSSAudio", dependencies: ["LSSCore"]),
         .binaryTarget(name: "whisper", path: "Frameworks/whisper.xcframework"),
         .target(name: "LSSSpeech", dependencies: ["LSSCore", "LSSModels", "whisper"]),
-        .target(name: "LSSTranslation", dependencies: [
-            "LSSCore", "LSSModels",
-            .product(name: "MLX", package: "mlx-swift"),
-            .product(name: "MLXLLM", package: "mlx-swift-lm"),
-            .product(name: "MLXLMCommon", package: "mlx-swift-lm"),
-            .product(name: "Tokenizers", package: "swift-transformers"),
-        ]),
+        .target(
+            name: "LSSTranslation",
+            dependencies: [
+                "LSSCore", "LSSModels",
+                .product(name: "MLX", package: "mlx-swift"),
+                .product(name: "MLXLLM", package: "mlx-swift-lm"),
+                .product(name: "MLXLMCommon", package: "mlx-swift-lm"),
+                .product(name: "Tokenizers", package: "swift-transformers"),
+            ]),
         .target(name: "LSSUI", dependencies: ["LSSCore"]),
         .target(name: "LSSRuntime", dependencies: ["LSSCore", "LSSAudio", "LSSSpeech", "LSSTranslation", "LSSModels"]),
-        .executableTarget(name: "lss-diagnose", dependencies: [
-            "LSSCore", "LSSAudio", "LSSSpeech", "LSSTranslation", "LSSModels", "LSSRuntime",
-        ]),
+        .executableTarget(
+            name: "lss-diagnose",
+            dependencies: [
+                "LSSCore", "LSSAudio", "LSSSpeech", "LSSTranslation", "LSSModels", "LSSRuntime",
+            ]),
         .testTarget(name: "LSSCoreTests", dependencies: ["LSSCore"]),
         .testTarget(name: "LSSAudioTests", dependencies: ["LSSAudio"]),
         .testTarget(name: "LSSSpeechTests", dependencies: ["LSSSpeech"]),

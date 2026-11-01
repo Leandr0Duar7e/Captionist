@@ -1,4 +1,5 @@
 import Testing
+
 @testable import LSSCore
 
 @Suite("ASR-08: LocalAgreement-2")

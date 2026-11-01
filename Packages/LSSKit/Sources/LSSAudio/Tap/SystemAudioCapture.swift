@@ -1,5 +1,5 @@
-import CoreAudio
 import AudioToolbox
+import CoreAudio
 import Foundation
 import LSSCore
 import os
@@ -107,8 +107,12 @@ public final class SystemAudioCapture: AudioSource, @unchecked Sendable {
             kAudioAggregateDeviceTapAutoStartKey: true,
             kAudioAggregateDeviceMainSubDeviceKey: outputUID,
             kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: outputUID]],
-            kAudioAggregateDeviceTapListKey: [[kAudioSubTapDriftCompensationKey: true,
-                                               kAudioSubTapUIDKey: tapDesc.uuid.uuidString]],
+            kAudioAggregateDeviceTapListKey: [
+                [
+                    kAudioSubTapDriftCompensationKey: true,
+                    kAudioSubTapUIDKey: tapDesc.uuid.uuidString,
+                ]
+            ],
         ]
         var agg = AudioObjectID(kAudioObjectUnknown)
         try check(AudioHardwareCreateAggregateDevice(desc as CFDictionary, &agg), "AudioHardwareCreateAggregateDevice")
@@ -119,12 +123,14 @@ public final class SystemAudioCapture: AudioSource, @unchecked Sendable {
 
         let ring = self.ring
         var proc: AudioDeviceIOProcID?
-        try check(AudioDeviceCreateIOProcIDWithBlock(&proc, agg, ioQueue) { _, inData, _, _, _ in
-            // Real-time: memcpy only (RT-01).
-            let list = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: inData))
-            guard let buf = list.first, let data = buf.mData else { return }
-            ring.write(data.assumingMemoryBound(to: Float.self), count: Int(buf.mDataByteSize) / MemoryLayout<Float>.size)
-        }, "AudioDeviceCreateIOProcIDWithBlock")
+        try check(
+            AudioDeviceCreateIOProcIDWithBlock(&proc, agg, ioQueue) { _, inData, _, _, _ in
+                // Real-time: memcpy only (RT-01).
+                let list = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: inData))
+                guard let buf = list.first, let data = buf.mData else { return }
+                ring.write(
+                    data.assumingMemoryBound(to: Float.self), count: Int(buf.mDataByteSize) / MemoryLayout<Float>.size)
+            }, "AudioDeviceCreateIOProcIDWithBlock")
         procID = proc
         try check(AudioDeviceStart(agg, proc), "AudioDeviceStart")
         listenedDevice = output
@@ -179,7 +185,8 @@ public final class SystemAudioCapture: AudioSource, @unchecked Sendable {
 
     private func removeListeners() {
         var a = address(kAudioHardwarePropertyDefaultSystemOutputDevice)
-        AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &a, control, defaultDeviceListener)
+        AudioObjectRemovePropertyListenerBlock(
+            AudioObjectID(kAudioObjectSystemObject), &a, control, defaultDeviceListener)
         if listenedDevice != kAudioObjectUnknown {
             var r = address(kAudioDevicePropertyNominalSampleRate)
             AudioObjectRemovePropertyListenerBlock(listenedDevice, &r, control, rateListener)
@@ -230,8 +237,9 @@ public final class SystemAudioCapture: AudioSource, @unchecked Sendable {
                     playing = CoreAudioQuery.somethingIsPlaying(excluding: ownProcess)
                     lastPlayingCheck = now
                 }
-                let action = watchdog.tick(now: (now - started).seconds, written: ring.totalWritten,
-                                           nonZero: nonZeroRecently, somethingPlaying: playing)
+                let action = watchdog.tick(
+                    now: (now - started).seconds, written: ring.totalWritten,
+                    nonZero: nonZeroRecently, somethingPlaying: playing)
                 nonZeroRecently = false
                 lastCheck = now
                 switch action {

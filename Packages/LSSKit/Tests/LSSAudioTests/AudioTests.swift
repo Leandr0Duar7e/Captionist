@@ -1,5 +1,6 @@
-import Testing
 import Foundation
+import Testing
+
 @testable import LSSAudio
 
 @Suite("LSSAudio")
@@ -73,7 +74,9 @@ struct AudioTests {
         var reported: Double?
         for t in stride(from: 0.0, through: 6.0, by: 0.25) {
             written += 100
-            if w.tick(now: t, written: written, nonZero: false, somethingPlaying: true) == .reportSilent { reported = t }
+            if w.tick(now: t, written: written, nonZero: false, somethingPlaying: true) == .reportSilent {
+                reported = t
+            }
         }
         #expect(reported != nil && reported! <= 5.25)
         #expect(w.tick(now: 6.5, written: written + 100, nonZero: true, somethingPlaying: true) == .recovered)

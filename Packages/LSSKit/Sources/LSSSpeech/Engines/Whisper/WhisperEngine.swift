@@ -17,7 +17,7 @@ public final class WhisperEngine: SpeechEngine, @unchecked Sendable {
     private var ctx: OpaquePointer?
     private var agreement: LocalAgreement
     private var audio: [Float] = []
-    private var audioOffset = 0      // absolute sample index of audio[0]
+    private var audioOffset = 0  // absolute sample index of audio[0]
     private var totalSamples = 0
     private var nextDecodeAt: Double
     public private(set) var decodeMs: [Double] = []
@@ -40,7 +40,8 @@ public final class WhisperEngine: SpeechEngine, @unchecked Sendable {
         cparams.use_gpu = true
         cparams.flash_attn = true
         guard let c = whisper_init_from_file_with_params(modelPath.path, cparams) else {
-            throw NSError(domain: "Whisper", code: 1, userInfo: [NSLocalizedDescriptionKey: "cannot load \(modelPath.path)"])
+            throw NSError(
+                domain: "Whisper", code: 1, userInfo: [NSLocalizedDescriptionKey: "cannot load \(modelPath.path)"])
         }
         ctx = c
         log.info("loaded \(self.modelPath.lastPathComponent, privacy: .public)")
@@ -124,7 +125,8 @@ public final class WhisperEngine: SpeechEngine, @unchecked Sendable {
             }
         }
         guard status == 0 else {
-            throw NSError(domain: "Whisper", code: Int(status), userInfo: [NSLocalizedDescriptionKey: "whisper_full failed"])
+            throw NSError(
+                domain: "Whisper", code: Int(status), userInfo: [NSLocalizedDescriptionKey: "whisper_full failed"])
         }
         var words: [TimedWord] = []
         for s in 0..<whisper_full_n_segments(ctx) {

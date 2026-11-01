@@ -4,8 +4,9 @@ import SwiftUI
 /// Click-through caption window above everything, including native fullscreen video (OVL-01..03).
 public final class SubtitlePanel: NSPanel {
     public init(model: CaptionModel) {
-        super.init(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 160),
-                   styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        super.init(
+            contentRect: NSRect(x: 0, y: 0, width: 1000, height: 160),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         level = .screenSaver
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         isOpaque = false
@@ -19,8 +20,10 @@ public final class SubtitlePanel: NSPanel {
         host.sizingOptions = []
         contentView = host
         position()
-        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
-                                               object: nil, queue: .main) { [weak self] _ in
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil, queue: .main
+        ) { [weak self] _ in
             MainActor.assumeIsolated { self?.position() }
         }
     }
@@ -34,6 +37,7 @@ public final class SubtitlePanel: NSPanel {
         let f = screen.frame
         let width = f.width * 0.7
         let height: CGFloat = 170
-        setFrame(NSRect(x: f.midX - width / 2, y: f.minY + f.height * 0.06, width: width, height: height), display: true)
+        setFrame(
+            NSRect(x: f.midX - width / 2, y: f.minY + f.height * 0.06, width: width, height: height), display: true)
     }
 }

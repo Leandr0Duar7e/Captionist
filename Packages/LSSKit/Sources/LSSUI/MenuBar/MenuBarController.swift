@@ -26,7 +26,8 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
     public init(selection: Selection) {
         self.selection = selection
         super.init()
-        item.button?.image = NSImage(systemSymbolName: "captions.bubble", accessibilityDescription: "LocalSoundSubtitles")
+        item.button?.image = NSImage(
+            systemSymbolName: "captions.bubble", accessibilityDescription: "LocalSoundSubtitles")
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
@@ -35,8 +36,9 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
 
     public func setStatus(_ text: String, busy: Bool = false) {
         status = text
-        item.button?.image = NSImage(systemSymbolName: busy ? "hourglass" : (selection.enabled ? "captions.bubble.fill" : "captions.bubble"),
-                                     accessibilityDescription: text)
+        item.button?.image = NSImage(
+            systemSymbolName: busy ? "hourglass" : (selection.enabled ? "captions.bubble.fill" : "captions.bubble"),
+            accessibilityDescription: text)
         rebuild()
     }
 
@@ -69,7 +71,8 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(sourceItem)
 
         let targetMenu = NSMenu()
-        let off = NSMenuItem(title: "Don't Translate (transcribe)", action: #selector(pickTarget(_:)), keyEquivalent: "")
+        let off = NSMenuItem(
+            title: "Don't Translate (transcribe)", action: #selector(pickTarget(_:)), keyEquivalent: "")
         off.target = self
         off.representedObject = nil
         off.state = selection.target == nil ? .on : .off

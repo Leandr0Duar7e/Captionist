@@ -11,9 +11,13 @@ public final class Resampler {
     private let outFormat: AVAudioFormat
 
     public init?(inputRate: Double, channels: Int) {
-        guard let inF = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: inputRate, channels: 1, interleaved: false),
-              let outF = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Self.outputRate, channels: 1, interleaved: false),
-              let conv = AVAudioConverter(from: inF, to: outF) else { return nil }
+        guard
+            let inF = AVAudioFormat(
+                commonFormat: .pcmFormatFloat32, sampleRate: inputRate, channels: 1, interleaved: false),
+            let outF = AVAudioFormat(
+                commonFormat: .pcmFormatFloat32, sampleRate: Self.outputRate, channels: 1, interleaved: false),
+            let conv = AVAudioConverter(from: inF, to: outF)
+        else { return nil }
         conv.sampleRateConverterQuality = AVAudioQuality.high.rawValue
         conv.primeMethod = .none
         self.inputRate = inputRate
@@ -42,7 +46,9 @@ public final class Resampler {
     public func process(interleaved: [Float]) -> [Float] {
         let mono = Self.downmix(interleaved, channels: channels)
         if inputRate == Self.outputRate { return mono }
-        guard !mono.isEmpty, let inBuf = AVAudioPCMBuffer(pcmFormat: inFormat, frameCapacity: AVAudioFrameCount(mono.count)) else { return [] }
+        guard !mono.isEmpty,
+            let inBuf = AVAudioPCMBuffer(pcmFormat: inFormat, frameCapacity: AVAudioFrameCount(mono.count))
+        else { return [] }
         inBuf.frameLength = AVAudioFrameCount(mono.count)
         mono.withUnsafeBufferPointer { inBuf.floatChannelData![0].update(from: $0.baseAddress!, count: mono.count) }
         let cap = AVAudioFrameCount(Double(mono.count) * Self.outputRate / inputRate) + 64

@@ -12,6 +12,7 @@ aufklarer reference export):
   decoder: token [1,1] i32, h [2,1,640], c [2,1,640] -> decoder_output [1,1,640], h_out, c_out
   joint:   encoder_output [1,1,1024], decoder_output [1,1,640] -> logits [1,1,13088] (log-softmax)
 """
+
 from __future__ import annotations
 
 import torch
@@ -49,8 +50,16 @@ class EncoderStep(torch.nn.Module):
         self.encoder = model.encoder
         self.prompt_kernel = model.prompt_kernel
 
-    def forward(self, audio_signal, audio_length, pre_cache, cache_last_channel, cache_last_time,
-                cache_last_channel_len, language_mask):
+    def forward(
+        self,
+        audio_signal,
+        audio_length,
+        pre_cache,
+        cache_last_channel,
+        cache_last_time,
+        cache_last_channel_len,
+        language_mask,
+    ):
         full = torch.cat([pre_cache, audio_signal], dim=2)  # [1,128,41]
         new_pre_cache = full[:, :, -PRE_CACHE:]
         length = audio_length.to(torch.int64) + PRE_CACHE

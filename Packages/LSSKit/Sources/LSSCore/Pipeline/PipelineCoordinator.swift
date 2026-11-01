@@ -53,7 +53,7 @@ public actor PipelineCoordinator {
         self.onCaption = onCaption
         self.onEvent = onEvent
         segmenter = ClauseSegmenter(maxWords: config.maxClauseWords)
-        if case let .translate(target) = config.mode, let plan {
+        if case .translate(let target) = config.mode, let plan {
             scheduler = TranslationScheduler(plan: plan, source: config.source, target: target)
         } else {
             scheduler = nil
@@ -73,7 +73,7 @@ public actor PipelineCoordinator {
     }
 
     public func stop() async {
-        tasks.forEach { $0.cancel() }
+        for task in tasks { task.cancel() }
         tasks = []
         await audio.stop()
         await scheduler?.stop()
@@ -137,7 +137,8 @@ public actor PipelineCoordinator {
             guard let scheduler else { return }
             let closed = segmenter.append(update.newStable, endOfUtterance: update.endOfUtterance)
             let firstPending = (0..<segmenter.clauses.count).first { !committedClauses.contains($0) }
-            let from = scheduler.isSplitPlan
+            let from =
+                scheduler.isSplitPlan
                 ? segmenter.draftStart(firstPendingClause: firstPending, cap: config.draftCap)
                 : segmenter.unitStart
             let draftWords = Array(segmenter.words[min(from, segmenter.words.count)...]) + update.tentative
@@ -149,7 +150,7 @@ public actor PipelineCoordinator {
 
     private func consumeTranslations(_ scheduler: TranslationScheduler) async {
         for await output in scheduler.outputs {
-            if case let .committed(clause, _) = output { committedClauses.insert(clause) }
+            if case .committed(let clause, _) = output { committedClauses.insert(clause) }
             onEvent(.translation(output))
             stabilizer.applyTranslation(output, now: now)
         }

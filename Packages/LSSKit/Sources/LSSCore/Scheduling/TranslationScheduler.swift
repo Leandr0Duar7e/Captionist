@@ -60,10 +60,12 @@ public actor TranslationScheduler {
 
     public func stop() {
         stopped = true
-        workers.forEach { $0.cancel() }
+        for worker in workers { worker.cancel() }
         workers = []
-        commitWaiter?.resume(); commitWaiter = nil
-        draftWaiter?.resume(); draftWaiter = nil
+        commitWaiter?.resume()
+        commitWaiter = nil
+        draftWaiter?.resume()
+        draftWaiter = nil
         continuation.finish()
     }
 

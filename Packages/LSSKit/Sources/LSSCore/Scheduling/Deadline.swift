@@ -25,13 +25,18 @@ final class ResumeOnce<T: Sendable>: @unchecked Sendable {
     private var done = false
 
     func set(_ c: CheckedContinuation<T, Never>) {
-        lock.lock(); cont = c; lock.unlock()
+        lock.lock()
+        cont = c
+        lock.unlock()
     }
 
     @discardableResult
     func resume(_ value: T) -> Bool {
         lock.lock()
-        guard !done, let c = cont else { lock.unlock(); return false }
+        guard !done, let c = cont else {
+            lock.unlock()
+            return false
+        }
         done = true
         cont = nil
         lock.unlock()

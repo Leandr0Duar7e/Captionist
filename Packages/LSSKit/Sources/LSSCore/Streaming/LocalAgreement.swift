@@ -86,10 +86,16 @@ public struct LocalAgreement: Sendable {
     }
 
     static func norm(_ w: String) -> String {
-        String(w.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || $0 == "_" }.map(Character.init))
+        String(
+            w.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || $0 == "_" }.map(
+                Character.init))
     }
 
-    struct Block: Equatable { var a: Int; var b: Int; var size: Int }
+    struct Block: Equatable {
+        var a: Int
+        var b: Int
+        var size: Int
+    }
 
     /// `difflib.SequenceMatcher(autojunk=False).get_matching_blocks()` without the sentinel.
     static func matchingBlocks(_ a: [String], _ b: [String]) -> [Block] {

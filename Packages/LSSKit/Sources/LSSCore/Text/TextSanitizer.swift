@@ -29,7 +29,9 @@ public struct TextSanitizer: Sendable {
         if w.isEmpty || w.lowercased().contains("nospeech") { return nil }
         // Lone clause punctuation from a streaming engine is kept: it closes clauses (SEG-01).
         if w.count == 1, ".,?!;:".contains(w) { return w }
-        if w.unicodeScalars.allSatisfy({ CharacterSet.punctuationCharacters.contains($0) || CharacterSet.symbols.contains($0) }) {
+        if w.unicodeScalars.allSatisfy({
+            CharacterSet.punctuationCharacters.contains($0) || CharacterSet.symbols.contains($0)
+        }) {
             return nil
         }
         return w

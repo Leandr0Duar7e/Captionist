@@ -6,7 +6,7 @@ public final class SPSCRing: @unchecked Sendable {
     private let buffer: UnsafeMutablePointer<Float>
     public let capacity: Int
     private let writeIndex = Atomic<Int>(0)  // total samples written
-    private let readIndex = Atomic<Int>(0)   // total samples read
+    private let readIndex = Atomic<Int>(0)  // total samples read
     private let overflowCount = Atomic<Int>(0)
 
     public init(capacity: Int) {

@@ -8,6 +8,7 @@ Reports per-chunk encoder cosine / max-abs vs PyTorch, greedy RNN-T transcripts 
 Usage: validate.py --nemo X.nemo --ours DIR [--ref DIR] --wav file.wav [--refjson utts.json]
                    [--lang en-US] [--chunks N] [--compute ane|cpu|all]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -23,7 +24,15 @@ import soundfile as sf
 import torch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import MEL_FRAMES, DecoderStep, EncoderStep, JointStep, initial_encoder_state, language_mask, load_model  # noqa: E402
+from common import (  # noqa: E402
+    MEL_FRAMES,
+    DecoderStep,
+    EncoderStep,
+    JointStep,
+    initial_encoder_state,
+    language_mask,
+    load_model,
+)
 
 MAX_SYMBOLS = 10
 
@@ -40,8 +49,9 @@ class TorchPath:
 
     def encode(self, mel):
         pre, cc, ctt, cl = self.state
-        e, _, pre, cc, ctt, cl = self.enc(torch.from_numpy(mel), torch.tensor([MEL_FRAMES], dtype=torch.int32),
-                                          pre, cc, ctt, cl, self.mask)
+        e, _, pre, cc, ctt, cl = self.enc(
+            torch.from_numpy(mel), torch.tensor([MEL_FRAMES], dtype=torch.int32), pre, cc, ctt, cl, self.mask
+        )
         self.state = (pre, cc, ctt, cl)
         return e.numpy()
 
@@ -71,10 +81,17 @@ class CoreMLPath:
 
     def encode(self, mel):
         t0 = time.perf_counter()
-        o = self.enc.predict({
-            "audio_signal": mel, "audio_length": np.array([MEL_FRAMES], np.int32), "pre_cache": self.pre,
-            "cache_last_channel": self.cc, "cache_last_time": self.ct, "cache_last_channel_len": self.cl,
-            "language_mask": self.mask})
+        o = self.enc.predict(
+            {
+                "audio_signal": mel,
+                "audio_length": np.array([MEL_FRAMES], np.int32),
+                "pre_cache": self.pre,
+                "cache_last_channel": self.cc,
+                "cache_last_time": self.ct,
+                "cache_last_channel_len": self.cl,
+                "language_mask": self.mask,
+            }
+        )
         self.enc_ms.append((time.perf_counter() - t0) * 1e3)
         self.pre = o["new_pre_cache"].astype(np.float32)
         self.cc = o["new_cache_last_channel"].astype(np.float32)
@@ -95,7 +112,7 @@ class CoreMLPath:
 
 def greedy(path, enc, tokens):
     for t in range(enc.shape[1]):
-        frame = enc[:, t:t + 1, :]
+        frame = enc[:, t : t + 1, :]
         for _ in range(MAX_SYMBOLS):
             k = path.joint_argmax(frame)
             if k == path.blank:
@@ -155,8 +172,7 @@ def main():
     assert sr == 16000 and audio.ndim == 1
     n = -(-len(audio) // 5120) + 1  # + one chunk of trailing silence (flush)
     audio = np.concatenate([audio, np.zeros(n * 5120 - len(audio), np.float32)])
-    mel, _ = model.preprocessor(input_signal=torch.from_numpy(audio)[None],
-                                length=torch.tensor([len(audio)]))
+    mel, _ = model.preprocessor(input_signal=torch.from_numpy(audio)[None], length=torch.tensor([len(audio)]))
     mel = mel.numpy().astype(np.float32)
     n = min(n, mel.shape[2] // MEL_FRAMES)
     if a.chunks:
@@ -170,7 +186,7 @@ def main():
     stats = {k: {"cos": [], "maxabs": []} for k in paths if k != "torch"}
     stats_pair = {"cos": [], "maxabs": []}
     for i in range(n):
-        chunk = np.ascontiguousarray(mel[:, :, i * MEL_FRAMES:(i + 1) * MEL_FRAMES])
+        chunk = np.ascontiguousarray(mel[:, :, i * MEL_FRAMES : (i + 1) * MEL_FRAMES])
         encs = {k: p.encode(chunk) for k, p in paths.items()}
         for k in stats:
             stats[k]["cos"].append(cos(encs[k], encs["torch"]))
@@ -183,11 +199,22 @@ def main():
 
     def summary(s):
         c, m = np.array(s["cos"]), np.array(s["maxabs"])
-        return {"cos_mean": float(c.mean()), "cos_min": float(c.min()), "cos_first": float(c[0]),
-                "maxabs_median": float(np.median(m)), "maxabs_max": float(m.max()), "maxabs_first": float(m[0])}
+        return {
+            "cos_mean": float(c.mean()),
+            "cos_min": float(c.min()),
+            "cos_first": float(c[0]),
+            "maxabs_median": float(np.median(m)),
+            "maxabs_max": float(m.max()),
+            "maxabs_first": float(m[0]),
+        }
 
-    result = {"chunks": n, "compute": a.compute, "encoder_vs_torch": {k: summary(s) for k, s in stats.items()},
-              "transcripts": {}, "wer": {}}
+    result = {
+        "chunks": n,
+        "compute": a.compute,
+        "encoder_vs_torch": {k: summary(s) for k, s in stats.items()},
+        "transcripts": {},
+        "wer": {},
+    }
     if a.ref:
         result["encoder_ours_vs_ref"] = summary(stats_pair)
     refs = None
@@ -198,8 +225,9 @@ def main():
         result["transcripts"][k] = text
         if refs:
             result["wer"][k] = wer(refs, text)
-    result["wer_vs_torch_transcript"] = {k: wer(result["transcripts"]["torch"], result["transcripts"][k])
-                                         for k in paths if k != "torch"}
+    result["wer_vs_torch_transcript"] = {
+        k: wer(result["transcripts"]["torch"], result["transcripts"][k]) for k in paths if k != "torch"
+    }
     result["token_identical_to_torch"] = {k: tokens[k] == tokens["torch"] for k in paths if k != "torch"}
     for k, p in paths.items():
         if k != "torch":
@@ -219,8 +247,10 @@ def main():
     print(json.dumps(result, indent=2, ensure_ascii=False))
     if a.json_out:
         json.dump(result, open(a.json_out, "w"), indent=2, ensure_ascii=False)
-    print(f"{'PASS' if ok else 'FAIL'}: WER vs PyTorch {result['wer_vs_torch_transcript']['ours']:.3f} "
-          f"(max {a.max_wer}), encoder cos_mean {o['cos_mean']:.4f} (min {a.min_cos})")
+    print(
+        f"{'PASS' if ok else 'FAIL'}: WER vs PyTorch {result['wer_vs_torch_transcript']['ours']:.3f} "
+        f"(max {a.max_wer}), encoder cos_mean {o['cos_mean']:.4f} (min {a.min_cos})"
+    )
     sys.exit(0 if ok else 1)
     if a.json_out:
         with open(a.json_out, "w") as f:

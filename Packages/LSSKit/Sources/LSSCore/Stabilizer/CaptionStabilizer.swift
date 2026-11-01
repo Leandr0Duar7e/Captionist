@@ -66,14 +66,14 @@ public struct CaptionStabilizer: Sendable {
     public mutating func applyTranslation(_ output: SchedulerOutput, now: Double) {
         revive(now: now)
         switch output {
-        case let .committed(clause, text):
+        case .committed(let clause, let text):
             clauseTexts[clause] = text
             while let t = clauseTexts.removeValue(forKey: nextClauseToShow) {
                 committedWords += t.split(separator: " ").map(String.init)
                 nextClauseToShow += 1
             }
             if let d = draft, d.fromClause < nextClauseToShow { draft = nil }
-        case let .draft(fromClause, text):
+        case .draft(let fromClause, let text):
             guard fromClause >= nextClauseToShow else { return }  // stale: overlaps committed text
             draft = (fromClause, text)
         }
@@ -86,8 +86,9 @@ public struct CaptionStabilizer: Sendable {
 
     public func state(now: Double) -> CaptionState {
         if now - lastChange >= fadeAfter { return .empty }
-        return Self.layout(committed: committedWords, provisional: provisionalWords,
-                           maxChars: maxChars, maxLines: maxLines)
+        return Self.layout(
+            committed: committedWords, provisional: provisionalWords,
+            maxChars: maxChars, maxLines: maxLines)
     }
 
     /// After the fade, the next words start on a clean screen.
@@ -156,7 +157,8 @@ public struct CaptionStabilizer: Sendable {
         var lines: [CaptionLine] = []
         var i = 0
         for line in wrapped {
-            var c: [String] = [], p: [String] = []
+            var c: [String] = []
+            var p: [String] = []
             for w in line {
                 if all[i].1 { c.append(w) } else { p.append(w) }
                 i += 1
