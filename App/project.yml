@@ -1,0 +1,52 @@
+name: LocalSoundSubtitles
+options:
+  deploymentTarget:
+    macOS: "26.4"
+  createIntermediateGroups: true
+packages:
+  LSSKit:
+    path: ../Packages/LSSKit
+configFiles:
+  Debug: Local.xcconfig        # per developer, untracked: copy Local.xcconfig.example
+  Release: Local.xcconfig
+settings:
+  base:
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_IDENTITY: "Apple Development"
+    ENABLE_HARDENED_RUNTIME: YES
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "26.4"
+targets:
+  LocalSoundSubtitles:
+    type: application
+    platform: macOS
+    sources:
+      - LocalSoundSubtitles
+    dependencies:
+      - package: LSSKit
+        product: LSSCore
+      - package: LSSKit
+        product: LSSAudio
+      - package: LSSKit
+        product: LSSUI
+      - package: LSSKit
+        product: LSSRuntime
+    info:
+      path: LocalSoundSubtitles/Info.plist
+      properties:
+        CFBundleName: LocalSoundSubtitles
+        CFBundleDisplayName: LocalSoundSubtitles
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.utilities
+        NSAudioCaptureUsageDescription: "LocalSoundSubtitles listens to the sound your Mac plays to show live subtitles. Audio is processed on this Mac only."
+        NSPrincipalClass: NSApplication
+    entitlements:
+      path: LocalSoundSubtitles/LocalSoundSubtitles.entitlements
+      properties: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(LSS_BUNDLE_PREFIX).LocalSoundSubtitles
+        GENERATE_INFOPLIST_FILE: NO
+        ENABLE_APP_SANDBOX: NO

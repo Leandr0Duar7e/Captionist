@@ -1,0 +1,79 @@
+#!/bin/bash
+# Downloads the official model files at pinned commits and builds our conversions, so a fresh clone
+# can run the app. Every download and conversion runs inside bench/scripts/sandboxed.sh (no access to
+# SSH keys, cloud credentials, keychains or .git). Output goes to bench/models (gitignored) and is
+# checked against bench/models/MANIFEST.json.
+#
+#   scripts/setup-models.sh                 # everything the app uses
+#   scripts/setup-models.sh --skip-gemma    # without TranslateGemma (gated: needs a Hugging Face login)
+#
+# Needs: macOS 26 on Apple silicon, Xcode (xcrun coremlc), uv, ~15 GB free during setup (~5 GB after).
+# Time: 30–60 min, mostly the Nemotron conversion.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+MODELS="$ROOT/bench/models"
+VENV="$ROOT/bench/.venv-setup"
+PY="$VENV/bin/python"
+SBX="$ROOT/bench/scripts/sandboxed.sh"
+SKIP_GEMMA=0
+for a in "$@"; do case "$a" in --skip-gemma) SKIP_GEMMA=1 ;; *) echo "unknown option $a" >&2; exit 2 ;; esac; done
+step() { printf '\n==> %s\n' "$*"; }
+command -v uv >/dev/null || { echo "uv is required: brew install uv"; exit 1; }
+xcrun --find coremlc >/dev/null || { echo "Xcode (with coremlc) is required"; exit 1; }
+
+step "Python env for downloads + MLX conversion (hash-pinned: scripts/setup-requirements.lock)"
+[ -x "$PY" ] || NET=1 "$SBX" uv venv -q -p 3.12 "$VENV"
+NET=1 "$SBX" uv pip sync -q -p "$PY" --require-hashes "$ROOT/scripts/setup-requirements.lock"
+
+# hf_get <repo> <revision> <dest dir> [files...]: pinned download, no symlinks into the HF cache
+hf_get() {
+  local repo=$1 rev=$2 dest=$3; shift 3
+  NET=1 "$SBX" "$VENV/bin/hf" download "$repo" "$@" --revision "$rev" --local-dir "$dest" >/dev/null
+}
+
+step "KB-Whisper-small GGML (KBLab, official)"
+hf_get KBLab/kb-whisper-small 3564d61a42fc210ceaa55a22a96dd64478959c78 "$MODELS/whispercpp/kb-whisper-small" ggml-model-q5_0.bin
+
+step "MiLMMT-46-1B → MLX 8-bit (xiaomi-research, converted here)"
+SRC="$ROOT/bench/.setup-src/MiLMMT-46-1B"
+hf_get xiaomi-research/MiLMMT-46-1B-v1.0 4fc480b6c58dec29c159dcdf9fde0f6d5c354995 "$SRC" \
+  --include "*.json" "*.safetensors" "tokenizer.model" "*.jinja"
+rm -rf "$MODELS/mlx/MiLMMT-46-1B-8bit"
+"$SBX" "$PY" -I -m mlx_lm convert --hf-path "$SRC" --mlx-path "$MODELS/mlx/MiLMMT-46-1B-8bit" -q --q-bits 8
+
+if [ $SKIP_GEMMA = 0 ]; then
+  step "TranslateGemma-4B → MLX 4-bit (google, gated, converted here)"
+  # Gated model: accept the terms at https://huggingface.co/google/translategemma-4b-it first.
+  # The token is read from HF_TOKEN (the sandbox blocks the on-disk token file on purpose).
+  [ -n "${HF_TOKEN:-}" ] || { echo "set HF_TOKEN (read-only token) or pass --skip-gemma"; exit 1; }
+  SRC="$ROOT/bench/.setup-src/translategemma-4b-it"
+  hf_get google/translategemma-4b-it 10042cb0e6e7fdce748996a71dc3dc432a4e0c89 "$SRC" \
+    --include "*.json" "*.safetensors" "tokenizer.model" "*.jinja"
+  rm -rf "$MODELS/mlx/translategemma-4b-4bit"
+  "$SBX" "$PY" -I -m mlx_lm convert --hf-path "$SRC" --mlx-path "$MODELS/mlx/translategemma-4b-4bit" -q
+  # D-25: long-context fix, rope_scaling linear ×8 on the text model (original kept for reference)
+  "$SBX" "$PY" -I - "$MODELS/mlx/translategemma-4b-4bit" <<'PY'
+import json, shutil, sys
+d = sys.argv[1]
+shutil.copy(f"{d}/config.json", f"{d}/config.orig.json")
+c = json.load(open(f"{d}/config.json"))
+c["text_config"]["rope_scaling"] = {"rope_type": "linear", "factor": 8.0}
+json.dump(c, open(f"{d}/config.json", "w"), indent=4)
+PY
+fi
+
+step "Nemotron 3.5 streaming 320 ms → Core ML (nvidia, converted here; takes the longest)"
+NET=1 "$SBX" "$ROOT/scripts/convert-nemotron.sh"
+
+step "Silero VAD v6.2.3 → Core ML (snakers4, converted here)"
+NET=1 "$SBX" "$ROOT/scripts/convert-silero.sh"
+
+rm -rf "$ROOT/bench/.setup-src"
+step "Verify against bench/models/MANIFEST.json"
+IDS="kb-whisper-small-ggml milmmt-46-1b-8bit-mlx nemotron320-lss silero-vad-v6.2.3-lss"
+[ $SKIP_GEMMA = 0 ] && IDS="$IDS translategemma-4b-4bit-mlx"
+# Official downloads must match exactly. Our conversions normally do too (pinned tools, fixed seeds);
+# a mismatch there means a different toolchain build and is reported, not fatal.
+python3 -I "$ROOT/bench/scripts/model_manifest.py" verify kb-whisper-small-ggml
+python3 -I "$ROOT/bench/scripts/model_manifest.py" verify $IDS || echo "note: a converted model differs from the reference hashes (see above)"
+echo; echo "models ready in $MODELS"

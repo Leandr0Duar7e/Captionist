@@ -1,0 +1,52 @@
+# Whitelist: the repo holds only what is needed to build and run the app.
+# Research, docs, benchmarks, media, models and raw results stay local (not versioned).
+/*
+!/.gitignore
+!/.gitmodules
+!/README.md
+!/App/
+!/Packages/
+!/scripts/
+!/vendor/
+
+# Models are downloaded + converted by scripts/setup-models.sh; only their pinned hashes are tracked
+!/bench/
+/bench/*
+!/bench/models/
+/bench/models/*
+!/bench/models/MANIFEST.json
+!/bench/models/coreml/
+/bench/models/coreml/*
+!/bench/models/coreml/*.sha256
+!/bench/scripts/
+/bench/scripts/*
+!/bench/scripts/model_manifest.py
+!/bench/scripts/sandboxed.sh
+
+# Per-developer signing settings (Team ID, bundle prefix): copy Local.xcconfig.example
+/App/Local.xcconfig
+
+# --- Generated / build products ---
+/App/*.xcodeproj/
+.build/
+.swiftpm/
+.xcbuild/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.profraw
+# whisper.cpp static library: rebuilt by scripts/build-whisper.sh from vendor/whisper.cpp
+/Packages/LSSKit/Frameworks/
+
+# --- Python ---
+__pycache__/
+*.pyc
+.venv*/
+
+# --- macOS / secrets (never commit) ---
+.DS_Store
+.env
+.env.*
+*.pem
+*.p12
+*.mobileprovision

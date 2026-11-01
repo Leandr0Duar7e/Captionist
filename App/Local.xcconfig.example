@@ -1,0 +1,6 @@
+// Copy to App/Local.xcconfig (untracked) and fill in your own values.
+// Team ID: Xcode → Settings → Accounts, or `security find-identity -v -p codesigning`
+// (the 10-character ID in parentheses of an "Apple Development" identity is not it; use the Team ID).
+DEVELOPMENT_TEAM = YOURTEAMID
+// Reverse-DNS prefix you own; the app's bundle ID becomes <prefix>.LocalSoundSubtitles.
+LSS_BUNDLE_PREFIX = com.example

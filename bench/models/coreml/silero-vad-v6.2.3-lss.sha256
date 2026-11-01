@@ -1,0 +1,6 @@
+3a515d373eb833fe920913f00acec00d9b220e8c1c6c442d75e198aabf19ae5b  ./config.json
+6e993e5b536a73112a43c839b8eee029d57d5037c5e0e2fd82e7e6a5a271b39a  ./silero_vad.mlmodelc/analytics/coremldata.bin
+e34c61ded4f0101ec8f47ac08d18e8ed4f54a7c3b5f121a041d2bb3552325e09  ./silero_vad.mlmodelc/coremldata.bin
+ff93aa32603c77099c3376a883b9cc92fb9daa42c63093d8cabeb1c262fa4d67  ./silero_vad.mlmodelc/metadata.json
+d44a2af0f92ded98aff436617ec1871f9b34ff3ed810e9a77406dee52573a2c8  ./silero_vad.mlmodelc/model.mil
+fa4683b52f759faab611637e44b7df9c39dda920173fa5218eb9fb7ae5a66b43  ./silero_vad.mlmodelc/weights/weight.bin

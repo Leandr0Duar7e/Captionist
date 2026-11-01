@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Build or verify bench/models/MANIFEST.json: provenance + SHA-256 for every model we keep.
+
+  python3 -I scripts/model_manifest.py build    # hash files, check them against Hugging Face's LFS hashes
+  python3 -I scripts/model_manifest.py verify [id ...]   # re-hash and compare with MANIFEST.json (exit 1 on mismatch)
+
+Standard library only, so it runs without the bench venvs (docs/SECURITY.md S1).
+"""
+import hashlib, json, os, sys, urllib.request
+
+BENCH = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MANIFEST = os.path.join(BENCH, "models", "MANIFEST.json")
+FLUID = "~/Library/Application Support/FluidAudio/Models"  # kept as ~ so MANIFEST has no user name
+
+# provenance: official = file published by the model's own org; maintainer = published by the
+# runtime's author; self-converted = built by us from an official checkpoint; dev-only = an
+# individual's upload, never shipped (docs/DECISIONS.md D-23)
+ENTRIES = [
+    {"id": "kb-whisper-small-ggml", "path": "models/whispercpp/kb-whisper-small", "files": ["ggml-model-q5_0.bin"],
+     "provenance": "official", "repo": "KBLab/kb-whisper-small", "revision": "3564d61a42fc210ceaa55a22a96dd64478959c78"},
+    {"id": "kb-whisper-small-coreml-encoder", "path": "models/whispercpp/kb-whisper-small/ggml-model-encoder.mlmodelc",
+     "provenance": "self-converted", "repo": "KBLab/kb-whisper-small", "revision": "3564d61a42fc210ceaa55a22a96dd64478959c78",
+     "converter": "whisper.cpp models/convert-h5-to-coreml.py --encoder-only (research/16)"},
+    {"id": "kb-whisper-medium-ggml", "path": "models/whispercpp/kb-whisper-medium", "files": ["ggml-model-q5_0.bin"],
+     "provenance": "official", "repo": "KBLab/kb-whisper-medium", "revision": "0abe10b9d7f75d0902656e5c06c5c4d549604dc5"},
+    {"id": "whisper-turbo-ggml", "path": "models/whispercpp/whisper-turbo", "files": ["ggml-large-v3-turbo-q8_0.bin"],
+     "provenance": "maintainer", "repo": "ggerganov/whisper.cpp", "revision": "5359861c739e955e79d9a303bcbc70fb988958b1"},
+    {"id": "milmmt-46-1b-8bit-mlx", "path": "models/mlx/MiLMMT-46-1B-8bit", "provenance": "self-converted",
+     "repo": "xiaomi-research/MiLMMT-46-1B-v1.0", "revision": "4fc480b6c58dec29c159dcdf9fde0f6d5c354995",
+     "converter": "mlx_lm convert -q --q-bits 8"},
+    {"id": "translategemma-4b-4bit-mlx", "path": "models/mlx/translategemma-4b-4bit", "provenance": "self-converted",
+     "repo": "google/translategemma-4b-it", "revision": "10042cb0e6e7fdce748996a71dc3dc432a4e0c89",
+     "converter": "mlx_lm convert -q; config.json rope_scaling patched (D-25)"},
+    {"id": "nemotron320-aufklarer", "path": "models/coreml/nemotron320-aufklarer", "provenance": "dev-only",
+     "repo": "aufklarer/Nemotron-3.5-ASR-Streaming-0.6B-CoreML-INT8", "revision": "447095fe87b480b5e6a15367f135303d479de8ac"},
+    {"id": "nemotron320-lss", "path": "models/coreml/nemotron320-lss", "provenance": "self-converted",
+     "repo": "nvidia/nemotron-3.5-asr-streaming-0.6b", "revision": "ea30d66debe3740a08b573244286791d423d6b3e",
+     "converter": "scripts/nemotron/convert.py (coremltools); mil_diff vs aufklarer: same op families, decoder adds "
+                  "coremltools' negative-index wrap for the embedding (token<0 ? token+13088), no control flow"},
+    {"id": "nemotron-nemo-checkpoint", "path": "models/hf/nemotron-3.5-asr-streaming-0.6b", "provenance": "official",
+     "repo": "nvidia/nemotron-3.5-asr-streaming-0.6b", "revision": "ea30d66debe3740a08b573244286791d423d6b3e",
+     "note": "conversion source only: .nemo holds a pickle; never loaded by the app (S2); open only sandboxed (S3)"},
+    {"id": "silero-vad-v6.2.3-lss", "path": "models/coreml/silero-vad-v6.2.3-lss", "provenance": "self-converted",
+     "repo": "pypi:silero-vad==6.2.3 (github snakers4/silero-vad v6.2.3)", "revision": "5cd7945676eb32225748052e2e6a0580e4686a08",
+     "converter": "scripts/silero/convert.py; source silero_vad.jit sha256 e1122837f4154c511485fe0b9c64455f7b929c96fbb8d79fbdb336383ebd3720"},
+    {"id": "silero-vad-v6.2.3-lss-src", "path": "models/coreml/silero-vad-v6.2.3-lss-src", "provenance": "self-converted",
+     "repo": "pypi:silero-vad==6.2.3", "revision": "5cd7945676eb32225748052e2e6a0580e4686a08", "note": "intermediate .mlpackage"},
+    {"id": "fluidaudio-mel-swift", "path": "../Packages/LSSKit/Sources/LSSSpeech/Engines/Nemotron/AudioMelSpectrogram.swift",
+     "provenance": "vendored-code", "repo": "github FluidInference/FluidAudio", "revision": "2d6c42ca",
+     "note": "copy of Sources/FluidAudio/Shared/AudioMelSpectrogram.swift; differs only in header/imports (D-26)"},
+    {"id": "parakeet-v3-coreml", "path": os.path.join(FLUID, "parakeet-tdt-0.6b-v3"), "provenance": "official",
+     "repo": "FluidInference/parakeet-tdt-0.6b-v3-coreml", "revision": None},
+    {"id": "parakeet-ultra-coreml", "path": os.path.join(FLUID, "parakeet-ultra"), "provenance": "official",
+     "repo": "FluidInference/parakeet-ultra-coreml", "revision": None},
+]
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def list_files(entry):
+    root = os.path.join(BENCH, os.path.expanduser(entry["path"]))
+    if os.path.isfile(root):
+        return root, [os.path.basename(root)]
+    if "files" in entry:
+        return root, entry["files"]
+    out = []
+    for d, dirs, files in os.walk(root):
+        dirs[:] = [x for x in dirs if x != ".cache"]
+        out += [os.path.relpath(os.path.join(d, f), root) for f in files if f != ".DS_Store"]
+    return root, sorted(out)
+
+
+def hf_tree(repo, revision):
+    """{path: sha256} for LFS files and {path: size} for all, at a revision (None = main)."""
+    rev = revision or "main"
+    url = f"https://huggingface.co/api/models/{repo}/tree/{rev}?recursive=true"
+    with urllib.request.urlopen(url, timeout=30) as r:
+        items = json.load(r)
+    commit = revision
+    if commit is None:
+        with urllib.request.urlopen(f"https://huggingface.co/api/models/{repo}/revision/main", timeout=30) as r:
+            commit = json.load(r)["sha"]
+    return commit, {i["path"]: (i.get("lfs") or {}).get("oid") for i in items if i["type"] == "file"}
+
+
+def upstream_check(entry, files, hashes):
+    """Match local files to the HF repo; FluidAudio stores repo subpaths flat, so match by suffix."""
+    if entry["provenance"] in ("self-converted", "vendored-code") or not entry["repo"].count("/") or ":" in entry["repo"]:
+        return None, f"{entry['provenance']}: source pinned, outputs hashed locally"
+    try:
+        commit, tree = hf_tree(entry["repo"], entry["revision"])
+    except Exception as e:  # offline: keep local hashes, flag unverified
+        return entry["revision"], f"unverified ({e.__class__.__name__})"
+    matched = mismatched = 0
+    for rel in files:
+        cands = [p for p in tree if p == rel or p.endswith("/" + rel)]
+        oids = [tree[p] for p in cands if tree[p]]
+        if not oids:
+            continue  # small non-LFS file: no published sha256
+        if hashes[rel] in oids:
+            matched += 1
+        else:
+            mismatched += 1
+    status = f"{matched} LFS files match HF @ {commit[:12]}" + (f", {mismatched} DIFFER" if mismatched else "")
+    return commit, status
+
+
+def build():
+    out = {"generated_by": "bench/scripts/model_manifest.py", "models": []}
+    for e in ENTRIES:
+        root, files = list_files(e)
+        if not os.path.exists(root):
+            print(f"skip {e['id']}: {root} missing")
+            continue
+        hashes = {f: sha256(os.path.join(root, f) if os.path.isdir(root) else root) for f in files}
+        commit, status = upstream_check(e, files, hashes)
+        rec = {k: v for k, v in e.items() if k not in ("files",)}
+        rec["revision"] = commit or e["revision"]
+        rec["upstream_check"] = status
+        rec["files"] = {f: {"sha256": hashes[f], "size": os.path.getsize(os.path.join(root, f) if os.path.isdir(root) else root)} for f in files}
+        out["models"].append(rec)
+        print(f"{e['id']:34} {e['provenance']:15} {len(files):3} files  {status}")
+    with open(MANIFEST, "w") as f:
+        json.dump(out, f, indent=1)
+        f.write("\n")
+
+
+def verify():
+    with open(MANIFEST) as f:
+        man = json.load(f)
+    bad = 0
+    only = set(sys.argv[2:])  # optional: verify only these ids
+    for m in man["models"]:
+        if only and m["id"] not in only:
+            continue
+        root = os.path.join(BENCH, os.path.expanduser(m["path"]))
+        for rel, info in m["files"].items():
+            p = root if os.path.isfile(root) else os.path.join(root, rel)
+            if not os.path.exists(p):
+                print(f"MISSING  {m['id']}: {rel}"); bad += 1
+            elif sha256(p) != info["sha256"]:
+                print(f"CHANGED  {m['id']}: {rel}"); bad += 1
+        print(f"{'FAIL' if bad else 'ok  '}  {m['id']}")
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    {"build": build, "verify": verify}[sys.argv[1] if len(sys.argv) > 1 else "verify"]()
