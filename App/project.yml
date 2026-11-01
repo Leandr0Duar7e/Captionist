@@ -21,7 +21,10 @@ targets:
     type: application
     platform: macOS
     sources:
-      - LocalSoundSubtitles
+      - path: LocalSoundSubtitles
+        excludes: ["models.json"]   # reference copy; the bundle gets Generated/models.json (+ local pins)
+      - path: Generated/models.json
+        buildPhase: resources
     dependencies:
       - package: LSSKit
         product: LSSCore
@@ -31,22 +34,29 @@ targets:
         product: LSSUI
       - package: LSSKit
         product: LSSRuntime
+      - package: LSSKit
+        product: LSSModels
     info:
       path: LocalSoundSubtitles/Info.plist
       properties:
         CFBundleName: LocalSoundSubtitles
         CFBundleDisplayName: LocalSoundSubtitles
-        CFBundleShortVersionString: "0.1.1"
-        CFBundleVersion: "2"
+        CFBundleShortVersionString: "0.2.0"
+        CFBundleVersion: "3"
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.utilities
         NSAudioCaptureUsageDescription: "LocalSoundSubtitles listens to the sound your Mac plays to show live subtitles. Audio is processed on this Mac only."
         NSPrincipalClass: NSApplication
+        LSSModelsDir: $(LSS_MODELS_DIR)
+    # S5: sandbox + one read-only folder, nothing else (no network, mic, JIT or library exceptions).
     entitlements:
       path: LocalSoundSubtitles/LocalSoundSubtitles.entitlements
-      properties: {}
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.temporary-exception.files.absolute-path.read-only:
+          - $(LSS_MODELS_DIR)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(LSS_BUNDLE_PREFIX).LocalSoundSubtitles
         GENERATE_INFOPLIST_FILE: NO
-        ENABLE_APP_SANDBOX: NO
+        ENABLE_APP_SANDBOX: YES

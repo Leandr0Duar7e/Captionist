@@ -76,8 +76,17 @@ STRICT="kb-whisper-small-ggml milmmt-46-1b-8bit-mlx"
 [ $SKIP_GEMMA = 0 ] && STRICT="$STRICT translategemma-4b-4bit-mlx"
 python3 -I "$ROOT/bench/scripts/model_manifest.py" verify $STRICT
 # 2. Core ML conversions were already gated by their validation above (Nemotron: transcript identical
-#    to PyTorch; Silero: outputs match the official JIT/ONNX). Their hashes can differ on another
-#    toolchain build, so a mismatch is reported only.
+#    to PyTorch; Silero: outputs match the official JIT/ONNX). Their bytes can differ on another
+#    toolchain build, so this machine's validated builds are pinned in the untracked
+#    bench/models/local-pins.json; build-app.sh bundles those hashes and the app enforces them (S1).
 python3 -I "$ROOT/bench/scripts/model_manifest.py" verify nemotron320-lss silero-vad-v6.2.3-lss \
-  || echo "note: a Core ML model differs byte-wise from our reference build; it passed validation, so it is usable"
+  || echo "note: a Core ML model differs byte-wise from our reference build; it passed validation, so it is pinned locally"
+python3 -I "$ROOT/bench/scripts/model_manifest.py" pin nemotron320-lss silero-vad-v6.2.3-lss
 echo; echo "models ready in $MODELS"
+cat <<'NOTE'
+
+Optional, Swedish speed-up: KB-Whisper runs on the GPU (Metal) as installed. To also use its Core ML
+encoder, convert it with whisper.cpp (research/16: models/convert-h5-to-coreml.py --encoder-only) into
+bench/models/whispercpp/kb-whisper-small/ggml-model-encoder.mlmodelc, then pin it so the app accepts it:
+  python3 -I bench/scripts/model_manifest.py pin kb-whisper-small-coreml-encoder
+NOTE

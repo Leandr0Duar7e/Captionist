@@ -84,8 +84,12 @@ public final class SystemAudioCapture: AudioSource, @unchecked Sendable {
     // MARK: - Build / teardown (control queue)
 
     private func build() throws {
-        let excluded = ownProcess.map { [$0] } ?? []
-        let tapDesc = CATapDescription(stereoGlobalTapButExcludeProcesses: excluded)
+        // S7: never tap our own output; fail closed if our process object can't be found.
+        guard let own = ownProcess ?? CoreAudioQuery.processObject(pid: getpid()) else {
+            throw CoreAudioError(status: -1, what: "own process lookup")
+        }
+        ownProcess = own
+        let tapDesc = CATapDescription(stereoGlobalTapButExcludeProcesses: [own])
         tapDesc.uuid = UUID()
         tapDesc.muteBehavior = .unmuted
         tapDesc.isPrivate = true
@@ -134,7 +138,9 @@ public final class SystemAudioCapture: AudioSource, @unchecked Sendable {
         procID = proc
         try check(AudioDeviceStart(agg, proc), "AudioDeviceStart")
         listenedDevice = output
-        log.info("capture started: \(asbd.mSampleRate) Hz, \(channels) ch, output \(outputUID, privacy: .public)")
+        log.info(
+            "capture started: \(asbd.mSampleRate, privacy: .public) Hz, \(channels, privacy: .public) ch, output \(outputUID, privacy: .public)"
+        )
         onEvent(.started(sampleRate: asbd.mSampleRate, channels: channels))
     }
 

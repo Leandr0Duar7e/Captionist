@@ -1,0 +1,254 @@
+{
+ "generatedBy": "scripts/gen-models-json.py from bench/models/MANIFEST.json",
+ "models": [
+  {
+   "files": {
+    "config.json": {
+     "sha256": "a503a884aab2972d24e8aa65906e33aeed92813b652a8aa71d9d145ca5cfe1ba",
+     "size": 771
+    },
+    "decoder.mlmodelc/analytics/coremldata.bin": {
+     "compileStamp": true
+    },
+    "decoder.mlmodelc/coremldata.bin": {
+     "compileStamp": true
+    },
+    "decoder.mlmodelc/metadata.json": {
+     "sha256": "12efbefd734bb68aa5dcca24d041d6c4cfc0614935bc87f33f4cadb67b73fd38",
+     "size": 3471
+    },
+    "decoder.mlmodelc/model.mil": {
+     "sha256": "6a0d8b233bca0e1f5152b22d68ddc282fab32fa9f1daeabee2fe6a76c20f74d8",
+     "size": 9899
+    },
+    "decoder.mlmodelc/weights/weight.bin": {
+     "sha256": "dcdeccd4ccf46e2675224f9f030d46c1a89e2bda4abb316e901e1a21f1597f8f",
+     "size": 29870592
+    },
+    "encoder.mlmodelc/analytics/coremldata.bin": {
+     "compileStamp": true
+    },
+    "encoder.mlmodelc/coremldata.bin": {
+     "compileStamp": true
+    },
+    "encoder.mlmodelc/metadata.json": {
+     "sha256": "7b80de4c29a37feb88ebe306b008dab19481a9f3995e61616a7af1085dd3a8e4",
+     "size": 6212
+    },
+    "encoder.mlmodelc/model.mil": {
+     "sha256": "25b836445056a1372121985e75072e69802766ea8581c21bb2ecb9c46f65e795",
+     "size": 779192
+    },
+    "encoder.mlmodelc/weights/weight.bin": {
+     "sha256": "04dfde774b053f5454d287925f671a803435837537ea7f1e84d11d783330f36f",
+     "size": 591936576
+    },
+    "joint.mlmodelc/analytics/coremldata.bin": {
+     "compileStamp": true
+    },
+    "joint.mlmodelc/coremldata.bin": {
+     "compileStamp": true
+    },
+    "joint.mlmodelc/metadata.json": {
+     "sha256": "5cfd621619409172ec0060ac18823e649e47e1ce02eba7c2bb0f9d4864972995",
+     "size": 2556
+    },
+    "joint.mlmodelc/model.mil": {
+     "sha256": "06ed94683432ab11a57e44bbdfc208b8e5d88458fc8fb0d626d30a9280351791",
+     "size": 3882
+    },
+    "joint.mlmodelc/weights/weight.bin": {
+     "sha256": "c0ef0a3a6598f962d2aad598dc6850e4428874033419817121e11f1fff4a9cfe",
+     "size": 18911744
+    },
+    "languages.json": {
+     "sha256": "a67a73ea166dfbb68c1838abe2a74fcd0c38ea0a2a5ff2ca6b909ee831fbfaad",
+     "size": 2021
+    },
+    "tokenizer.model": {
+     "sha256": "ce3895e40806f02a26c3a225161b96ef682d6c0054bae32a245dec4258d7d291",
+     "size": 406554
+    },
+    "vocab.json": {
+     "sha256": "c0faf8e30fc8753c6b8848f501df551319e4f33b462532803cf560a53791e3bd",
+     "size": 236128
+    }
+   },
+   "id": "nemotron320",
+   "path": "coreml/nemotron320-lss",
+   "sources": [
+    {
+     "manifestId": "nemotron320-lss",
+     "provenance": "self-converted",
+     "repo": "nvidia/nemotron-3.5-asr-streaming-0.6b",
+     "revision": "ea30d66debe3740a08b573244286791d423d6b3e"
+    }
+   ]
+  },
+  {
+   "files": {
+    "config.json": {
+     "sha256": "3a515d373eb833fe920913f00acec00d9b220e8c1c6c442d75e198aabf19ae5b",
+     "size": 1267
+    },
+    "silero_vad.mlmodelc/analytics/coremldata.bin": {
+     "compileStamp": true
+    },
+    "silero_vad.mlmodelc/coremldata.bin": {
+     "compileStamp": true
+    },
+    "silero_vad.mlmodelc/metadata.json": {
+     "sha256": "b185df9b810de7684d4e62ab57c28674022abbc65450a7e9a97c29bdc3ee26e9",
+     "size": 3266
+    },
+    "silero_vad.mlmodelc/model.mil": {
+     "sha256": "d44a2af0f92ded98aff436617ec1871f9b34ff3ed810e9a77406dee52573a2c8",
+     "size": 15776
+    },
+    "silero_vad.mlmodelc/weights/weight.bin": {
+     "sha256": "fa4683b52f759faab611637e44b7df9c39dda920173fa5218eb9fb7ae5a66b43",
+     "size": 1241600
+    }
+   },
+   "id": "silero-vad",
+   "path": "coreml/silero-vad-v6.2.3-lss",
+   "sources": [
+    {
+     "manifestId": "silero-vad-v6.2.3-lss",
+     "provenance": "self-converted",
+     "repo": "pypi:silero-vad==6.2.3 (github snakers4/silero-vad v6.2.3)",
+     "revision": "5cd7945676eb32225748052e2e6a0580e4686a08"
+    }
+   ]
+  },
+  {
+   "files": {
+    "ggml-model-encoder.mlmodelc/analytics/coremldata.bin": {
+     "compileStamp": true
+    },
+    "ggml-model-encoder.mlmodelc/coremldata.bin": {
+     "compileStamp": true
+    },
+    "ggml-model-encoder.mlmodelc/model.mil": {
+     "sha256": "a6e74f1a07baf28acebf80549415500f4d13912a6968d06f5f7c5d54e8a7e2b2",
+     "size": 122548
+    },
+    "ggml-model-encoder.mlmodelc/weights/weight.bin": {
+     "sha256": "47b26e991d3553e0a3be3af65ff4be099f2270e13f7f5b7ef24ec4db7cd8ce8f",
+     "size": 352631616
+    },
+    "ggml-model-q5_0.bin": {
+     "sha256": "6768836a51abc902e420c613153e6d418c90ea2774e913274d02ab23170225b7",
+     "size": 175209680
+    }
+   },
+   "id": "kb-whisper-small",
+   "optionalDirs": [
+    "ggml-model-encoder.mlmodelc"
+   ],
+   "path": "whispercpp/kb-whisper-small",
+   "sources": [
+    {
+     "manifestId": "kb-whisper-small-ggml",
+     "provenance": "official",
+     "repo": "KBLab/kb-whisper-small",
+     "revision": "3564d61a42fc210ceaa55a22a96dd64478959c78"
+    },
+    {
+     "manifestId": "kb-whisper-small-coreml-encoder",
+     "provenance": "self-converted",
+     "repo": "KBLab/kb-whisper-small",
+     "revision": "3564d61a42fc210ceaa55a22a96dd64478959c78"
+    }
+   ]
+  },
+  {
+   "files": {
+    "chat_template.jinja": {
+     "sha256": "61fbedab465ef2a7f1b123fc7e4bc06a995bd09ac381579affeda60f02ebd940",
+     "size": 62
+    },
+    "config.json": {
+     "sha256": "84ca50669c124df4f1c46a5e178d6e9b3d7a6a5c1c10528f0cd464a6fef585c7",
+     "size": 2045
+    },
+    "generation_config.json": {
+     "sha256": "72e999861fcdc6c43485d04e12c47a78f4c6037db1234452e7226575662b72bb",
+     "size": 210
+    },
+    "model.safetensors": {
+     "sha256": "135a413a26f411142378cb78df25e1124a0f304a4a4237dd163df8bd072c8d46",
+     "size": 1062583917
+    },
+    "model.safetensors.index.json": {
+     "sha256": "4f4ddb84465ed4ba2d4e6a1a0ea76809d89c26df1a1029f7160b37a7322a9428",
+     "size": 50441
+    },
+    "tokenizer.json": {
+     "sha256": "48a9afc4c8abd25310cbc644959cff42b119dc95aaf8543279952300c5938bc4",
+     "size": 33384123
+    },
+    "tokenizer_config.json": {
+     "sha256": "993b38df66d1d575a2d3103678bb1e546e234ad9d20b784846b729f29e5064ce",
+     "size": 764
+    }
+   },
+   "id": "milmmt-46-1b",
+   "path": "mlx/MiLMMT-46-1B-8bit",
+   "sources": [
+    {
+     "manifestId": "milmmt-46-1b-8bit-mlx",
+     "provenance": "self-converted",
+     "repo": "xiaomi-research/MiLMMT-46-1B-v1.0",
+     "revision": "4fc480b6c58dec29c159dcdf9fde0f6d5c354995"
+    }
+   ]
+  },
+  {
+   "files": {
+    "chat_template.jinja": {
+     "sha256": "5e85514635b80a62b64c9982810bfdfbdd482be9a59ed12c25ded2bf3aabddaf",
+     "size": 16982
+    },
+    "config.json": {
+     "sha256": "e48f24c7953ed1224dc69f0229e4b085014daaafcb09248fcb9f9e911538858c",
+     "size": 2935
+    },
+    "config.orig.json": {
+     "sha256": "7057294aea3b9cc7f0bdd4f998ca2f694c6626ae19eaa7c90ec60c38b0d16131",
+     "size": 2867
+    },
+    "generation_config.json": {
+     "sha256": "8253bb5888a2df76c3591c8be9098f6fa905ad57225bb1abdbb78fed36993331",
+     "size": 156
+    },
+    "model.safetensors": {
+     "sha256": "113acb0c29997a3015af84bec2c8f967cb7b15f8959d1c26b9628b921e324c40",
+     "size": 2183295977
+    },
+    "model.safetensors.index.json": {
+     "sha256": "3a5bbc82ff34d68405c524e03aca88d2e455dacf87e3957441c10a389e48c518",
+     "size": 79768
+    },
+    "tokenizer.json": {
+     "sha256": "daab2354f8a74e70d70b4d1f804939b68a8c9624dd06cb7858e52dd8970e9726",
+     "size": 33384567
+    },
+    "tokenizer_config.json": {
+     "sha256": "4a9056b0e6b60c047b811bf260d2f01a7e7b19790fdb1b071f7ab51064619f01",
+     "size": 770
+    }
+   },
+   "id": "translategemma-4b",
+   "path": "mlx/translategemma-4b-4bit",
+   "sources": [
+    {
+     "manifestId": "translategemma-4b-4bit-mlx",
+     "provenance": "self-converted",
+     "repo": "google/translategemma-4b-it",
+     "revision": "10042cb0e6e7fdce748996a71dc3dc432a4e0c89"
+    }
+   ]
+  }
+ ]
+}

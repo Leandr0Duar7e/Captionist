@@ -8,33 +8,52 @@ import LSSTranslation
 public struct EngineFactory: Sendable {
     public let registry: ModelRegistry
 
-    public init(registry: ModelRegistry = ModelRegistry()) {
+    public init(registry: ModelRegistry) {
         self.registry = registry
+    }
+
+    public init() throws {
+        registry = try ModelRegistry()
+    }
+
+    /// Models a source/target selection needs; verify them (off the main actor) before building engines (S1).
+    public static func requiredModels(source: Language, target: Language?) -> [ModelRegistry.ModelID] {
+        var ids: [ModelRegistry.ModelID] = [.sileroVAD]
+        switch EngineMatrix.speech(for: source) {
+        case .nemotron320: ids.append(.nemotron320)
+        case .whisperKBSmall: ids.append(.kbWhisperSmall)
+        }
+        if let target, let pair = EngineMatrix.translation(from: source, to: target) {
+            for id in [pair.commit] + (pair.draft.map { [$0] } ?? []) {
+                switch id {
+                case .miLMMT: ids.append(.miLMMT)
+                case .translateGemma: ids.append(.translateGemma)
+                case .appleLowLatency, .appleHighFidelity: break
+                }
+            }
+        }
+        return ids
     }
 
     public func speechEngine(for source: Language) throws -> any SpeechEngine {
         switch EngineMatrix.speech(for: source) {
         case .nemotron320:
-            let dir: URL =
-                switch try registry.nemotron() {
-                case .own(let u), .reference(let u): u
-                }
-            return NemotronEngine(modelDir: dir, language: source)
+            return try NemotronEngine(modelDir: registry.nemotron(), language: source)
         case .whisperKBSmall:
-            return WhisperEngine(modelPath: registry.kbWhisperSmall, language: source)
+            return try WhisperEngine(modelPath: registry.kbWhisperSmall(), language: source)
         }
     }
 
-    public func vad() -> any VoiceActivityDetector {
-        SileroVAD(modelURL: registry.sileroVAD)
+    public func vad() throws -> any VoiceActivityDetector {
+        try SileroVAD(modelURL: registry.sileroVAD())
     }
 
-    public func translationEngine(_ id: TranslationEngineID) -> any TranslationEngine {
+    public func translationEngine(_ id: TranslationEngineID) throws -> any TranslationEngine {
         switch id {
         case .appleLowLatency: Self.appleLL
         case .appleHighFidelity: Self.appleHF
-        case .miLMMT: MLXCache.shared.engine(.miLMMT, registry.miLMMT)
-        case .translateGemma: MLXCache.shared.engine(.translateGemma, registry.translateGemma)
+        case .miLMMT: try MLXCache.shared.engine(.miLMMT, registry.miLMMT())
+        case .translateGemma: try MLXCache.shared.engine(.translateGemma, registry.translateGemma())
         }
     }
 

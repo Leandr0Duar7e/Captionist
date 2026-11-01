@@ -31,6 +31,7 @@
 
 # Per-developer signing settings (Team ID, bundle prefix): copy Local.xcconfig.example
 /App/Local.xcconfig
+/App/Generated/
 
 # --- Generated / build products ---
 /App/*.xcodeproj/

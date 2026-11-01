@@ -3,6 +3,7 @@
 
   python3 -I scripts/model_manifest.py build    # hash files, check them against Hugging Face's LFS hashes
   python3 -I scripts/model_manifest.py verify [id ...]   # re-hash and compare with MANIFEST.json (exit 1 on mismatch)
+  python3 -I scripts/model_manifest.py pin id ...   # pin validated local Core ML builds (models/local-pins.json)
 
 Standard library only, so it runs without the bench venvs (docs/SECURITY.md S1).
 """
@@ -243,5 +244,34 @@ def verify():
     sys.exit(1 if bad else 0)
 
 
+def pin():
+    """Local pins for our own Core ML conversions, which differ byte-wise across toolchains (untracked).
+
+    Pins whatever is on disk: run it only after the conversion's validation passed (setup-models.sh does).
+    """
+    path = os.path.join(BENCH, "models", "local-pins.json")
+    pins = {"models": {}}
+    if os.path.exists(path):
+        with open(path) as f:
+            pins = json.load(f)
+    by_id = {e["id"]: e for e in ENTRIES}
+    for mid in sys.argv[2:]:
+        e = by_id[mid]
+        if mid not in ("nemotron320-lss", "silero-vad-v6.2.3-lss", "kb-whisper-small-coreml-encoder"):
+            raise SystemExit(f"{mid}: only our own Core ML conversions can be pinned locally")
+        root, files = list_files(e)
+        if not os.path.isdir(root):
+            print(f"skip {mid}: {root} missing")
+            continue
+        recs = {
+            f: {"sha256": sha256(os.path.join(root, f)), "size": os.path.getsize(os.path.join(root, f))} for f in files
+        }
+        pins["models"][mid] = {"files": recs}
+        print(f"pinned {mid}: {len(recs)} files")
+    with open(path, "w") as f:
+        json.dump(pins, f, indent=1, sort_keys=True)
+        f.write("\n")
+
+
 if __name__ == "__main__":
-    {"build": build, "verify": verify}[sys.argv[1] if len(sys.argv) > 1 else "verify"]()
+    {"build": build, "verify": verify, "pin": pin}[sys.argv[1] if len(sys.argv) > 1 else "verify"]()

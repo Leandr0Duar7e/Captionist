@@ -44,6 +44,7 @@ let package = Package(
             ]),
         .testTarget(name: "LSSCoreTests", dependencies: ["LSSCore"]),
         .testTarget(name: "LSSAudioTests", dependencies: ["LSSAudio"]),
+        .testTarget(name: "LSSModelsTests", dependencies: ["LSSModels"]),
         .testTarget(name: "LSSSpeechTests", dependencies: ["LSSSpeech"]),
         .testTarget(name: "LSSTranslationTests", dependencies: ["LSSTranslation"]),
     ]

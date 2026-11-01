@@ -120,8 +120,8 @@ public actor PipelineCoordinator {
     private func handle(_ raw: TranscriptUpdate, endOfStream: Bool) async {
         guard !raw.isEmpty else { return }
         var update = raw
-        update.newStable = sanitizer.removeBlockedPhrases(sanitizer.cleanWords(update.newStable))
-        update.tentative = sanitizer.removeBlockedPhrases(sanitizer.cleanWords(update.tentative))
+        update.newStable = displayable(sanitizer.removeBlockedPhrases(sanitizer.cleanWords(update.newStable)))
+        update.tentative = displayable(sanitizer.removeBlockedPhrases(sanitizer.cleanWords(update.tentative)))
         if vad != nil && !gate.allowsWords {
             update.newStable = []
             update.tentative = []
@@ -146,6 +146,11 @@ public actor PipelineCoordinator {
             if !closed.isEmpty { await scheduler.submit(clauses: closed) }
             await scheduler.submitDraft(fromClause: fromClause, text: draftWords.joined(separator: " "))
         }
+    }
+
+    /// S6: no invisible or direction-changing characters in displayed words.
+    private func displayable(_ words: [String]) -> [String] {
+        words.map(DisplaySanitizer.clean).filter { !$0.isEmpty }
     }
 
     private func consumeTranslations(_ scheduler: TranslationScheduler) async {

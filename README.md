@@ -30,7 +30,7 @@ Measured on an M3 Pro (18 GB), on public test sets (FLEURS) and real broadcast c
 - **Engine scheduling around Apple's limits.** Apple Translation serves one request at a time system-wide, so a pair never uses two Apple modes at once.
 - **Capture that keeps up.** Audio comes from a Core Audio process tap. The real-time callback only copies samples into a lock-free ring buffer, and a watchdog rebuilds the tap if it stalls or goes silent.
 - **Readable captions.** Two lines of up to 42 characters. Committed text never moves, the provisional tail is dimmed with its last word hidden, and captions fade after 4 s.
-- **Supply-chain care.** Models come from their official publishers at pinned commits and are hash-checked at setup. Conversions run in a macOS sandbox with no access to credentials or `.git`. Python dependencies are hash-locked.
+- **Supply-chain care.** Models come from their official publishers at pinned commits. The sandboxed app hash-checks every model against hashes sealed into its own signature before loading it, on every launch. Conversions run in a macOS sandbox with no access to credentials or `.git`. Python dependencies are hash-locked.
 
 ## Requirements
 

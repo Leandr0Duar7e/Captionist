@@ -34,11 +34,24 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         rebuild()
     }
 
-    public func setStatus(_ text: String, busy: Bool = false) {
+    /// What the menu-bar icon shows: it reflects real capture state (S8).
+    public enum Icon: Sendable {
+        case capturing, paused, preparing, off, error
+
+        var symbol: String {
+            switch self {
+            case .capturing: "captions.bubble.fill"
+            case .paused: "pause.circle"
+            case .preparing: "hourglass"
+            case .off: "captions.bubble"
+            case .error: "exclamationmark.triangle"
+            }
+        }
+    }
+
+    public func setStatus(_ text: String, icon: Icon) {
         status = text
-        item.button?.image = NSImage(
-            systemSymbolName: busy ? "hourglass" : (selection.enabled ? "captions.bubble.fill" : "captions.bubble"),
-            accessibilityDescription: text)
+        item.button?.image = NSImage(systemSymbolName: icon.symbol, accessibilityDescription: text)
         rebuild()
     }
 

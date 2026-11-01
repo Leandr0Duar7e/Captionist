@@ -68,7 +68,8 @@ func runASR() async throws {
         stderr("usage: asr --lang en|pt-BR|pt-PT|sv --file X.wav [--realtime] [--out report.json]")
         exit(2)
     }
-    let factory = EngineFactory()
+    let factory = try EngineFactory()
+    try factory.registry.verify(EngineFactory.requiredModels(source: lang, target: nil))
     let t0 = ContinuousClock.now
     let engine = try factory.speechEngine(for: lang)
     try await engine.load()
@@ -161,7 +162,13 @@ func runMT() async throws {
         )
         exit(2)
     }
-    let engine = EngineFactory().translationEngine(id)
+    let factory = try EngineFactory()
+    switch id {
+    case .miLMMT: try factory.registry.verify([.miLMMT])
+    case .translateGemma: try factory.registry.verify([.translateGemma])
+    case .appleLowLatency, .appleHighFidelity: break
+    }
+    let engine = try factory.translationEngine(id)
     let t0 = ContinuousClock.now
     try await engine.prepare(from: src, to: tgt)
     stderr("\(engine.id) prepare \(String(format: "%.2f", (ContinuousClock.now - t0).seconds)) s")
@@ -197,7 +204,9 @@ func runMT() async throws {
 
 func runVAD() async throws {
     guard let file = arg("file") else { exit(2) }
-    let vad = EngineFactory().vad()
+    let factory = try EngineFactory()
+    try factory.registry.verify([.sileroVAD])
+    let vad = try factory.vad()
     try await vad.load()
     let samples = try FileAudioSource.readMono16k(URL(fileURLWithPath: file))
     let probs = try await vad.process(samples)
@@ -223,9 +232,12 @@ func runPipeline() async throws {
     }
     let tgt = language(arg("tgt"))
     let mode = CaptionMode.resolve(source: src, target: tgt)
-    let factory = EngineFactory()
+    let factory = try EngineFactory()
+    let tv = ContinuousClock.now
+    try factory.registry.verify(EngineFactory.requiredModels(source: src, target: tgt))
+    stderr("models verified in \(String(format: "%.2f", (ContinuousClock.now - tv).seconds)) s")
     let speech = try factory.speechEngine(for: src)
-    let vad = factory.vad()
+    let vad = try factory.vad()
     let t0 = ContinuousClock.now
     try await speech.load()
     try await speech.warmUp()

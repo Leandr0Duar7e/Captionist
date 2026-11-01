@@ -37,6 +37,8 @@ public actor TranslationScheduler {
         public var drafts = 0
         public var droppedDrafts = 0
         public var deadlineFallbacks = 0
+        /// Commit outputs dropped for being more than 3× the input length (S6).
+        public var ratioFallbacks = 0
         public var maxPendingClauses = 0
     }
 
@@ -102,7 +104,8 @@ public actor TranslationScheduler {
                 continuation.yield(.committed(clause: clause.index, text: text))
             } else if servesDrafts, let req = draftRequest {
                 draftRequest = nil
-                if let out = try? await plan.commit.translate(req.text, from: source, to: target) {
+                if let out = displayable(try? await plan.commit.translate(req.text, from: source, to: target), req.text)
+                {
                     stats.drafts += 1
                     continuation.yield(.draft(fromClause: req.fromClause, text: out))
                 }
@@ -117,7 +120,7 @@ public actor TranslationScheduler {
         while !stopped && !Task.isCancelled {
             if let req = draftRequest {
                 draftRequest = nil
-                if let out = try? await engine.translate(req.text, from: source, to: target) {
+                if let out = displayable(try? await engine.translate(req.text, from: source, to: target), req.text) {
                     stats.drafts += 1
                     continuation.yield(.draft(fromClause: req.fromClause, text: out))
                 }
@@ -127,18 +130,35 @@ public actor TranslationScheduler {
         }
     }
 
-    /// Commit engine with a deadline; on timeout or error, the draft engine translates instead (MT-06).
+    /// Commit engine with a deadline; on timeout, error or runaway output, the draft engine translates
+    /// instead (MT-06, S6).
     private func translateWithDeadline(_ text: String) async -> String {
         let commit = plan.commit
         let (source, target, deadline) = (self.source, self.target, self.deadline)
         let result = await withDeadline(deadline) { try await commit.translate(text, from: source, to: target) }
-        if let result { return result }
-        stats.deadlineFallbacks += 1
-        if let fallback = plan.draft, let out = try? await fallback.translate(text, from: source, to: target) {
+        if let result {
+            if let out = displayable(result, text) { return out }
+            stats.ratioFallbacks += 1
+        } else {
+            stats.deadlineFallbacks += 1
+        }
+        if let fallback = plan.draft,
+            let out = displayable(try? await fallback.translate(text, from: source, to: target), text)
+        {
             return out
         }
         return ""
     }
+
+    /// Sanitized output, or nil when it is missing or more than 3× the input (an LLM running on).
+    nonisolated func displayable(_ output: String?, _ input: String) -> String? {
+        guard let output else { return nil }
+        let clean = DisplaySanitizer.translation(output, source: input)
+        guard clean.count <= Self.maxRatio * max(input.count, 8) else { return nil }
+        return clean
+    }
+
+    static let maxRatio = 3
 
     private func wakeCommit() {
         commitWaiter?.resume()
