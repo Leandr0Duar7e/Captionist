@@ -1,0 +1,5 @@
+#!/bin/bash
+# Lints the staged files before every commit. Enabled per clone with:
+#   git config core.hooksPath .githooks
+# Skip once (not recommended): git commit --no-verify
+exec "$(git rev-parse --show-toplevel)/scripts/lint.sh" --staged
