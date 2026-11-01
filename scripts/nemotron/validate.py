@@ -141,6 +141,8 @@ def main():
     ap.add_argument("--compute", default="ane", choices=["ane", "cpu", "all"])
     ap.add_argument("--offline", action="store_true", help="also run NeMo model.transcribe() (offline)")
     ap.add_argument("--json-out")
+    ap.add_argument("--max-wer", type=float, default=0.02, help="max WER of our transcript vs PyTorch's")
+    ap.add_argument("--min-cos", type=float, default=0.95, help="min mean encoder cosine vs PyTorch")
     a = ap.parse_args()
     torch.set_grad_enabled(False)
     cu = {"ane": ct.ComputeUnit.CPU_AND_NE, "cpu": ct.ComputeUnit.CPU_ONLY, "all": ct.ComputeUnit.ALL}[a.compute]
@@ -209,7 +211,17 @@ def main():
         result["transcripts"]["nemo_offline"] = text
         if refs:
             result["wer"]["nemo_offline"] = wer(refs, text)
+    # Gate (exit 1 on failure): our export must transcribe like PyTorch. The INT8-palettized encoder is
+    # not bit-exact (cos_min can dip on single chunks), so gate on the transcript and the mean similarity.
+    o = result["encoder_vs_torch"]["ours"]
+    ok = result["wer_vs_torch_transcript"]["ours"] <= a.max_wer and o["cos_mean"] >= a.min_cos
+    result["pass"] = ok
     print(json.dumps(result, indent=2, ensure_ascii=False))
+    if a.json_out:
+        json.dump(result, open(a.json_out, "w"), indent=2, ensure_ascii=False)
+    print(f"{'PASS' if ok else 'FAIL'}: WER vs PyTorch {result['wer_vs_torch_transcript']['ours']:.3f} "
+          f"(max {a.max_wer}), encoder cos_mean {o['cos_mean']:.4f} (min {a.min_cos})")
+    sys.exit(0 if ok else 1)
     if a.json_out:
         with open(a.json_out, "w") as f:
             json.dump(result, f, indent=2, ensure_ascii=False)

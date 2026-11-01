@@ -114,15 +114,30 @@ def main():
     results, ok = [], True
     hdr = f"{'file':34s} {'chunks':>6s} {'maxd CM-JIT':>11s} {'maxd ONNX-JIT':>13s} {'maxd CM-ONNX':>12s} {'mean p':>7s} {'segs J/O/C':>10s} {'segs ==':>7s} {'IoU C':>8s}"
     print(hdr)
+    inputs = []
     for f in files:
-        if not os.path.exists(f):
+        if os.path.exists(f):
+            inputs.append((f, load_wav(f)))
+        else:
             print(f"skip (missing): {f}")
-            continue
-        wav = load_wav(f)
+    if not inputs:
+        # Fresh clone without bench/media: still compare Core ML vs the official JIT/ONNX numerically,
+        # on fixed-seed synthetic audio (silence, noise, voiced-like harmonic bursts).
+        print("no media files found: validating on synthetic audio")
+        rng = np.random.default_rng(0)
+        t = np.arange(SR * 20) / SR
+        bursts = (np.sin(2 * np.pi * 0.25 * t) > 0.2).astype(np.float32)
+        voiced = sum(np.sin(2 * np.pi * f0 * k * t) / k for f0 in (140.0,) for k in range(1, 12))
+        syn = (0.3 * bursts * voiced * (1 + 0.5 * np.sin(2 * np.pi * 4 * t))
+               + 0.01 * rng.standard_normal(len(t))).astype(np.float32)
+        inputs = [("synthetic/silence", np.zeros(SR * 5, np.float32)),
+                  ("synthetic/noise", (0.05 * rng.standard_normal(SR * 10)).astype(np.float32)),
+                  ("synthetic/voiced_bursts", syn)]
+    for f, wav in inputs:
         pj, po, pc = run_official(jit, wav), run_official(onnx, wav), run_coreml(cm, wav)
         sj, so, sc = segments(pj, len(wav)), segments(po, len(wav)), segments(pc, len(wav))
         agr_c, agr_o = seg_agreement(sj, sc, len(wav)), seg_agreement(sj, so, len(wav))
-        r = {"file": os.path.relpath(f, args.root), "chunks": len(pj), "duration_s": round(len(wav) / SR, 2),
+        r = {"file": f if f.startswith("synthetic/") else os.path.relpath(f, args.root), "chunks": len(pj), "duration_s": round(len(wav) / SR, 2),
              "max_abs_diff_coreml_vs_jit": float(np.abs(pc - pj).max()),
              "mean_abs_diff_coreml_vs_jit": float(np.abs(pc - pj).mean()),
              "max_abs_diff_onnx_vs_jit": float(np.abs(po - pj).max()),

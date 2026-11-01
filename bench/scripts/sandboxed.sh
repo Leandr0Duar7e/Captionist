@@ -25,11 +25,15 @@ $NETRULE
   (subpath "$H/Library/Keychains") (subpath "$H/Library/Cookies") (subpath "$H/Library/Mail")
   (subpath "$H/Library/Messages") (subpath "$H/Library/Safari") (subpath "$H/Library/Mobile Documents")
   (subpath "$H/Library/Application Support/Google") (subpath "$H/Library/Application Support/1Password")
-  (subpath "$H/Library/Group Containers") (subpath "$PROJECT/.git")
+  (subpath "$H/Library/Group Containers") (subpath "$PROJECT/.git") (subpath "$PROJECT/.githooks")
   (subpath "$H/Desktop") (subpath "$H/Downloads") (subpath "$H/Pictures"))
 (deny file-write* (subpath "$H"))
 (allow file-write* (subpath "$PROJECT") (subpath "$H/.cache/huggingface/hub") (subpath "$H/.cache/huggingface/xet") (subpath "$H/.cache/uv") (subpath "$H/.local/share/uv")
   (subpath "$H/Library/Caches") (subpath "/private/tmp") (subpath "/private/var/folders"))
+; last matching rule wins: git metadata and hooks stay unwritable even though the project is writable
+(deny file-write* (subpath "$PROJECT/.git") (subpath "$PROJECT/.githooks") (literal "$PROJECT/.gitmodules"))
 SB
 )
+# git (used by uv for git dependencies) aborts if it cannot read the blocked ~/.gitconfig
+export GIT_CONFIG_GLOBAL=/dev/null
 exec sandbox-exec -p "$PROFILE" "$@"

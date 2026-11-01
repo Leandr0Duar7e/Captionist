@@ -4,6 +4,11 @@
 !/.gitignore
 !/.gitmodules
 !/README.md
+!/.xcode-version
+!/Brewfile
+!/.swift-format
+!/ruff.toml
+!/.githooks/
 !/App/
 !/Packages/
 !/scripts/
@@ -18,6 +23,7 @@
 !/bench/models/coreml/
 /bench/models/coreml/*
 !/bench/models/coreml/*.sha256
+/bench/models/coreml/.old-*
 !/bench/scripts/
 /bench/scripts/*
 !/bench/scripts/model_manifest.py

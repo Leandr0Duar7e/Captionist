@@ -22,11 +22,10 @@ export PYTHONHASHSEED=0   # stable protobuf metadata ordering -> reproducible .m
 UV_CACHE_DIR="$(mktemp -d -t uv-silero)"; export UV_CACHE_DIR
 trap 'rm -rf "$UV_CACHE_DIR"' EXIT
 if [ ! -x "$PY" ]; then
-  uv venv -p 3.11 "$VENV"
+  uv venv --managed-python -p 3.11.11 "$VENV"   # exact patch: recorded in config.json
 fi
-uv pip install -q -p "$PY" \
-  "torch==2.7.0" "torchaudio==2.7.0" "coremltools==9.0" "silero-vad==6.2.3" \
-  "onnxruntime==1.31.1" "numpy==2.4.6" "soundfile==0.14.0"
+# all deps hash-pinned: scripts/convert-silero.lock is the env that produced the validated model
+uv pip sync -q -p "$PY" --require-hashes "$ROOT/scripts/convert-silero.lock"
 
 # 2. convert (torch re-implementation of the 16 kHz JIT submodule, weights from the official JIT)
 "$PY" -I "$ROOT/scripts/silero/convert.py" --out-dir "$SRC"
@@ -36,6 +35,11 @@ rm -rf "$OUT"; mkdir -p "$OUT"
 xcrun coremlc compile "$SRC/silero_vad.mlpackage" "$OUT" >/dev/null
 mv "$SRC/config.json" "$OUT/config.json"
 test -f "$OUT/silero_vad.mlmodelc/model.mil"
+# metadata.json is descriptive only (Core ML reads coremldata.bin); coremlc writes its keys in protobuf
+# map order, which varies between runs. Sort them so the file hashes are stable.
+for f in "$OUT"/*.mlmodelc/metadata.json; do
+  "$PY" -I -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); json.dump(d, open(p,"w"), indent=2, sort_keys=True)' "$f"
+done
 
 # 4. sha256 manifest (paths relative to $OUT, same format as the other coreml models)
 ( cd "$OUT" && find . -type f ! -name .DS_Store | LC_ALL=C sort | xargs shasum -a 256 ) > "$MANIFEST"

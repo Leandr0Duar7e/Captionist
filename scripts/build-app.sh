@@ -5,6 +5,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT/App"
 [ -f Local.xcconfig ] || { echo "App/Local.xcconfig missing: cp App/Local.xcconfig.example App/Local.xcconfig and set your Team ID"; exit 1; }
+want="$(cat "$ROOT/.xcode-version")"; have="$(xcodebuild -version | awk 'NR==1{print $2}')"
+[ "$have" = "$want" ] || echo "warning: Xcode $have, but .xcode-version pins $want (xcodes install $want)"
 xcodegen generate --quiet
 xcodebuild -project LocalSoundSubtitles.xcodeproj -scheme LocalSoundSubtitles -configuration "${CONFIG:-Release}" \
   -destination 'platform=macOS' -derivedDataPath "$ROOT/App/.build" -skipPackagePluginValidation \

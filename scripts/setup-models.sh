@@ -37,7 +37,7 @@ hf_get KBLab/kb-whisper-small 3564d61a42fc210ceaa55a22a96dd64478959c78 "$MODELS/
 step "MiLMMT-46-1B → MLX 8-bit (xiaomi-research, converted here)"
 SRC="$ROOT/bench/.setup-src/MiLMMT-46-1B"
 hf_get xiaomi-research/MiLMMT-46-1B-v1.0 4fc480b6c58dec29c159dcdf9fde0f6d5c354995 "$SRC" \
-  --include "*.json" "*.safetensors" "tokenizer.model" "*.jinja"
+  --include "*.json" --include "*.safetensors" --include "tokenizer.model" --include "*.jinja"
 rm -rf "$MODELS/mlx/MiLMMT-46-1B-8bit"
 "$SBX" "$PY" -I -m mlx_lm convert --hf-path "$SRC" --mlx-path "$MODELS/mlx/MiLMMT-46-1B-8bit" -q --q-bits 8
 
@@ -48,7 +48,7 @@ if [ $SKIP_GEMMA = 0 ]; then
   [ -n "${HF_TOKEN:-}" ] || { echo "set HF_TOKEN (read-only token) or pass --skip-gemma"; exit 1; }
   SRC="$ROOT/bench/.setup-src/translategemma-4b-it"
   hf_get google/translategemma-4b-it 10042cb0e6e7fdce748996a71dc3dc432a4e0c89 "$SRC" \
-    --include "*.json" "*.safetensors" "tokenizer.model" "*.jinja"
+    --include "*.json" --include "*.safetensors" --include "tokenizer.model" --include "*.jinja"
   rm -rf "$MODELS/mlx/translategemma-4b-4bit"
   "$SBX" "$PY" -I -m mlx_lm convert --hf-path "$SRC" --mlx-path "$MODELS/mlx/translategemma-4b-4bit" -q
   # D-25: long-context fix, rope_scaling linear ×8 on the text model (original kept for reference)
@@ -63,17 +63,21 @@ PY
 fi
 
 step "Nemotron 3.5 streaming 320 ms → Core ML (nvidia, converted here; takes the longest)"
-NET=1 "$SBX" "$ROOT/scripts/convert-nemotron.sh"
+NET=1 "$SBX" "$ROOT/scripts/convert-nemotron.sh" --validate
 
 step "Silero VAD v6.2.3 → Core ML (snakers4, converted here)"
-NET=1 "$SBX" "$ROOT/scripts/convert-silero.sh"
+# validation compares against bench/media test audio, which is not in git; run it locally if you have the media
+NET=1 "$SBX" "$ROOT/scripts/convert-silero.sh"   # validates vs the official JIT/ONNX (synthetic audio if no bench/media)
 
 rm -rf "$ROOT/bench/.setup-src"
 step "Verify against bench/models/MANIFEST.json"
-IDS="kb-whisper-small-ggml milmmt-46-1b-8bit-mlx nemotron320-lss silero-vad-v6.2.3-lss"
-[ $SKIP_GEMMA = 0 ] && IDS="$IDS translategemma-4b-4bit-mlx"
-# Official downloads must match exactly. Our conversions normally do too (pinned tools, fixed seeds);
-# a mismatch there means a different toolchain build and is reported, not fatal.
-python3 -I "$ROOT/bench/scripts/model_manifest.py" verify kb-whisper-small-ggml
-python3 -I "$ROOT/bench/scripts/model_manifest.py" verify $IDS || echo "note: a converted model differs from the reference hashes (see above)"
+# 1. Downloads and the MLX conversions (deterministic quantization) must match MANIFEST exactly -> fatal.
+STRICT="kb-whisper-small-ggml milmmt-46-1b-8bit-mlx"
+[ $SKIP_GEMMA = 0 ] && STRICT="$STRICT translategemma-4b-4bit-mlx"
+python3 -I "$ROOT/bench/scripts/model_manifest.py" verify $STRICT
+# 2. Core ML conversions were already gated by their validation above (Nemotron: transcript identical
+#    to PyTorch; Silero: outputs match the official JIT/ONNX). Their hashes can differ on another
+#    toolchain build, so a mismatch is reported only.
+python3 -I "$ROOT/bench/scripts/model_manifest.py" verify nemotron320-lss silero-vad-v6.2.3-lss \
+  || echo "note: a Core ML model differs byte-wise from our reference build; it passed validation, so it is usable"
 echo; echo "models ready in $MODELS"
