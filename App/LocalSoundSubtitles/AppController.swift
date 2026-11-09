@@ -150,7 +150,8 @@ final class AppController {
                 plan: plan,
                 onCaption: { state in await MainActor.run { model.state = state } },
                 onEvent: { [log] event in
-                    if case .error(let e) = event { log.error("\(e, privacy: .public)") }
+                    // S7: error text may contain transcript words.
+                    if case .error(let e) = event { log.error("pipeline error: \(e, privacy: .private)") }
                 })
             try await p.start()
             pipeline = p
@@ -199,7 +200,7 @@ final class AppController {
         switch event {
         case .silentWhilePlaying:
             model.status =
-                "No sound captured. Allow LocalSoundSubtitles in System Settings › Privacy & Security › Screen & System Audio Recording."
+                "No sound captured yet. If audio is playing, check System Settings › Privacy & Security › Screen & System Audio Recording."
         case .recovered:
             model.status = nil
         case .failed(let e):

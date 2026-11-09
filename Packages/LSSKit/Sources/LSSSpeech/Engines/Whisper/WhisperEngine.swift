@@ -58,12 +58,18 @@ public final class WhisperEngine: SpeechEngine, @unchecked Sendable {
         let now = Double(totalSamples) / 16_000
         guard now >= nextDecodeAt else { return TranscriptUpdate() }
         let update = try step(now: now, isLast: false)
-        nextDecodeAt = now + hop
+        // A decode slower than the hop must not build a backlog: wait at least as long as it took.
+        nextDecodeAt = now + max(hop, (decodeMs.last ?? 0) / 1000 * 1.1)
         return update
     }
 
     public func flush() async throws -> TranscriptUpdate {
         try step(now: Double(totalSamples) / 16_000, isLast: true)
+    }
+
+    public func finalizePending() async -> TranscriptUpdate {
+        let words = agreement.commitPending()
+        return words.isEmpty ? TranscriptUpdate() : TranscriptUpdate(newStable: words.map(\.text))
     }
 
     public func reset() async {

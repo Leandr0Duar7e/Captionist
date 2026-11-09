@@ -35,6 +35,10 @@ public final class SystemAudioCapture: AudioSource, @unchecked Sendable {
 
     // Read by the pump; written under `formatLock`.
     private let formatLock = NSLock()
+    /// Real sound was captured at least once in this app run, so permission is granted; later
+    /// zeros (a paused video, a language switch while paused) are silence, not a permission problem.
+    /// Side effect: a permission revoked mid-run is not reported (the menu icon still shows capture on).
+    private static let heardAudio = OSAllocatedUnfairLock(initialState: false)
     private var format: (rate: Double, channels: Int, generation: Int) = (48_000, 2, 0)
 
     private var pumpTask: Task<Void, Never>?
@@ -202,7 +206,7 @@ public final class SystemAudioCapture: AudioSource, @unchecked Sendable {
     // MARK: - Pump
 
     private func pump() async {
-        var watchdog = CaptureWatchdog()
+        var watchdog = CaptureWatchdog(heardAudio: Self.heardAudio.withLock { $0 })
         var resampler: Resampler?
         var generation = -1
         let started = ContinuousClock.now
@@ -246,6 +250,7 @@ public final class SystemAudioCapture: AudioSource, @unchecked Sendable {
                 let action = watchdog.tick(
                     now: (now - started).seconds, written: ring.totalWritten,
                     nonZero: nonZeroRecently, somethingPlaying: playing)
+                if nonZeroRecently { Self.heardAudio.withLock { $0 = true } }
                 nonZeroRecently = false
                 lastCheck = now
                 switch action {

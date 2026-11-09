@@ -6,7 +6,8 @@ public struct CaptureWatchdog: Sendable {
         case none
         /// No IOProc callbacks: tear down tap + aggregate + IOProc and build again.
         case rebuild
-        /// Callbacks arrive but are all zeros while some app is playing: likely no permission.
+        /// Callbacks arrive but are all zeros while some app is playing, and no sound has been heard
+        /// since capture started: likely no permission. Zeros after real sound are just a pause.
         case reportSilent
         /// Audio flows again after a silent report.
         case recovered
@@ -22,8 +23,11 @@ public struct CaptureWatchdog: Sendable {
     private var rebuildsInARow = 0
     private var zerosSince: Double?
     private var reportedSilent = false
+    /// Set on the first non-zero samples; a paused player keeps its output running and sends zeros.
+    public private(set) var heardAudio = false
 
-    public init() {}
+    /// - Parameter heardAudio: sound was already heard earlier in this app run (permission is proven).
+    public init(heardAudio: Bool = false) { self.heardAudio = heardAudio }
 
     /// - Parameters:
     ///   - written: total samples the IOProc has written so far.
@@ -49,7 +53,8 @@ public struct CaptureWatchdog: Sendable {
             return .none
         }
 
-        if nonZero || !somethingPlaying {
+        if nonZero { heardAudio = true }
+        if nonZero || !somethingPlaying || heardAudio {
             zerosSince = nil
             if reportedSilent && nonZero {
                 reportedSilent = false

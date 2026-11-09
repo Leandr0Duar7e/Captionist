@@ -1,18 +1,21 @@
 import Foundation
 
-/// Wires audio → VAD gate + ASR → sanitizer → (segmenter → scheduler) → stabilizer → overlay.
+/// Wires audio → VAD gate + ASR → sanitizer → block segmenter → (scheduler) → presenter → overlay.
 ///
-/// One long-lived pump task feeds the engines (ARCHITECTURE §3). Captions are published at most
-/// 15 times per second from a ticker, which also applies the fade.
+/// Only finished blocks are shown, one at a time (D-31). One long-lived pump task feeds the engines
+/// (ARCHITECTURE §3). Captions are published at most 15 times per second from a ticker, which also
+/// applies the time cap, the minimum display time and the fade.
 public actor PipelineCoordinator {
     public struct Configuration: Sendable {
         public var source: Language
         public var mode: CaptionMode
-        public var maxClauseWords = 8
-        public var draftCap = 16
+        public var blocks = BlockPolicy()
         public var publishInterval: Duration = .milliseconds(66)
         /// Silence after which the speech engine context is reset (VAD-04).
         public var resetAfterSilence: Double = 4.0
+        /// Silence after which the open block is translated in the background, so the translation is
+        /// ready when the pause closes it (D-33). Used only if the text is exactly the same then.
+        public var speculateAfter: Double = 0.15
 
         public init(source: Language, mode: CaptionMode) {
             self.source = source
@@ -33,9 +36,12 @@ public actor PipelineCoordinator {
 
     private var sanitizer = TextSanitizer()
     private var gate = SpeechGate()
-    private var segmenter: ClauseSegmenter
-    private var stabilizer = CaptionStabilizer()
-    private var committedClauses = Set<Int>()
+    private var segmenter: BlockSegmenter
+    private var presenter = BlockPresenter()
+    private var cutThisPause = false
+    private var speculatedThisPause = false
+    /// Latest tentative words (sanitized), the word a pause would finalize.
+    private var tentative: [String] = []
     private var lastPublished = CaptionState.empty
     private var tasks: [Task<Void, Never>] = []
     private var didResetForSilence = false
@@ -52,7 +58,7 @@ public actor PipelineCoordinator {
         self.vad = vad
         self.onCaption = onCaption
         self.onEvent = onEvent
-        segmenter = ClauseSegmenter(maxWords: config.maxClauseWords)
+        segmenter = BlockSegmenter(policy: config.blocks, language: config.source)
         if case .translate(let target) = config.mode, let plan {
             scheduler = TranslationScheduler(plan: plan, source: config.source, target: target)
         } else {
@@ -88,28 +94,50 @@ public actor PipelineCoordinator {
             if Task.isCancelled { break }
             await process(block)
         }
-        if let update = try? await speech.flush() { await handle(update, endOfStream: true) }
+        await handle((try? await speech.flush()) ?? TranscriptUpdate(), endOfStream: true)
         onEvent(.audioEnded)
     }
 
     func process(_ block: [Float]) async {
-        var utteranceEnded = false
         if let vad, let probs = try? await vad.process(block) {
-            utteranceEnded = gate.feed(probs)
+            _ = gate.feed(probs)
         }
         do {
             let t0 = ContinuousClock.now
-            var update = try await speech.feed(block)
+            let update = try await speech.feed(block)
             let ms = (ContinuousClock.now - t0).milliseconds
             if !update.isEmpty { onEvent(.asr(ms: ms, words: update.newStable.count)) }
-            if utteranceEnded { update.endOfUtterance = true }
-            await handle(update, endOfStream: false)
+            await handle(update)
         } catch {
             onEvent(.error("speech: \(error)"))
         }
-        if vad != nil, gate.silenceDuration >= config.resetAfterSilence {
+        guard vad != nil else { return }
+        let silence = gate.silenceDuration
+        if silence >= config.speculateAfter, silence < config.blocks.pause, !speculatedThisPause {
+            speculatedThisPause = true
+            if let scheduler, let text = segmenter.textIfPauseCloses(adding: tentative) {
+                await scheduler.speculate(text)
+            }
+        }
+        if silence < config.speculateAfter { speculatedThisPause = false }
+        if silence >= config.blocks.pause {
+            // The speaker paused: pending words are final (checked on every block, since the
+            // recognizer can deliver the last word after the pause began), and the open block may close.
+            await handle(await speech.finalizePending())
+            if cutThisPause, !segmenter.open.isEmpty {
+                await closed(segmenter.closeAll())  // words that arrived after this pause closed a block
+            } else {
+                let blocks = segmenter.pause(silence: silence)
+                if !blocks.isEmpty { cutThisPause = true }
+                await closed(blocks)
+            }
+        } else {
+            cutThisPause = false
+        }
+        if silence >= config.resetAfterSilence {
             if !didResetForSilence {
                 didResetForSilence = true
+                await closed(segmenter.closeAll())
                 await speech.reset()
             }
         } else {
@@ -117,34 +145,31 @@ public actor PipelineCoordinator {
         }
     }
 
-    private func handle(_ raw: TranscriptUpdate, endOfStream: Bool) async {
-        guard !raw.isEmpty else { return }
-        var update = raw
-        update.newStable = displayable(sanitizer.removeBlockedPhrases(sanitizer.cleanWords(update.newStable)))
-        update.tentative = displayable(sanitizer.removeBlockedPhrases(sanitizer.cleanWords(update.tentative)))
-        if vad != nil && !gate.allowsWords {
-            update.newStable = []
-            update.tentative = []
+    private func handle(_ raw: TranscriptUpdate, endOfStream: Bool = false) async {
+        var words = displayable(sanitizer.removeBlockedPhrases(sanitizer.cleanWords(raw.newStable)))
+        if vad != nil && !gate.allowsWords { words = [] }
+        if !raw.isEmpty {
+            tentative = displayable(sanitizer.removeBlockedPhrases(sanitizer.cleanWords(raw.tentative)))
         }
-        if endOfStream { update.endOfUtterance = true }
-        guard !update.isEmpty else { return }
-        if !update.newStable.isEmpty { onEvent(.words(update.newStable)) }
+        if !words.isEmpty {
+            onEvent(.words(words))
+            await closed(segmenter.append(words, now: now))
+        }
+        if !raw.isEmpty, gate.allowsWords || vad == nil {
+            await closed(segmenter.peek(growing: tentative.first))
+        }
+        if endOfStream { await closed(segmenter.closeAll()) }
+    }
 
+    /// Closed blocks go to the screen (transcribe) or to the translator (translate).
+    private func closed(_ blocks: [Clause]) async {
+        guard !blocks.isEmpty else { return }
+        for b in blocks { onEvent(.block(index: b.index, text: b.text)) }
         switch config.mode {
         case .transcribe:
-            stabilizer.applyTranscript(update, now: now)
+            for b in blocks { presenter.add(index: b.index, text: b.text, now: now) }
         case .translate:
-            guard let scheduler else { return }
-            let closed = segmenter.append(update.newStable, endOfUtterance: update.endOfUtterance)
-            let firstPending = (0..<segmenter.clauses.count).first { !committedClauses.contains($0) }
-            let from =
-                scheduler.isSplitPlan
-                ? segmenter.draftStart(firstPendingClause: firstPending, cap: config.draftCap)
-                : segmenter.unitStart
-            let draftWords = Array(segmenter.words[min(from, segmenter.words.count)...]) + update.tentative
-            let fromClause = segmenter.clauseIndex(ofWord: from)
-            if !closed.isEmpty { await scheduler.submit(clauses: closed) }
-            await scheduler.submitDraft(fromClause: fromClause, text: draftWords.joined(separator: " "))
+            await scheduler?.submit(clauses: blocks)
         }
     }
 
@@ -155,9 +180,8 @@ public actor PipelineCoordinator {
 
     private func consumeTranslations(_ scheduler: TranslationScheduler) async {
         for await output in scheduler.outputs {
-            if case .committed(let clause, _) = output { committedClauses.insert(clause) }
             onEvent(.translation(output))
-            stabilizer.applyTranslation(output, now: now)
+            if case .committed(let index, let text) = output { presenter.add(index: index, text: text, now: now) }
         }
     }
 
@@ -165,9 +189,12 @@ public actor PipelineCoordinator {
 
     private func ticker() async {
         while !Task.isCancelled {
-            let state = stabilizer.state(now: now)
+            await closed(segmenter.tick(now: now))
+            presenter.advance(now: now)
+            let state = presenter.state(now: now)
             if state != lastPublished {
                 lastPublished = state
+                onEvent(.shown(state.lines.joined(separator: " ")))
                 await onCaption(state)
             }
             try? await Task.sleep(for: config.publishInterval)
@@ -177,16 +204,18 @@ public actor PipelineCoordinator {
     private var now: Double { (ContinuousClock.now - started).seconds }
 }
 
+/// S7: `.words`, `.block`, `.translation` and `.shown` carry what was said. The app must never log
+/// or store them (check-security.sh SEC-06); only lss-diagnose writes them, under bench/results.
 public enum PipelineEvent: Sendable {
     case started, stopped, audioEnded
     case asr(ms: Double, words: Int)
     case words([String])
+    /// A block closed (source text).
+    case block(index: Int, text: String)
     case translation(SchedulerOutput)
+    /// The overlay changed to this text ("" when it cleared).
+    case shown(String)
     case error(String)
-}
-
-extension TranslationScheduler {
-    nonisolated var isSplitPlan: Bool { planIsSplit }
 }
 
 extension Duration {

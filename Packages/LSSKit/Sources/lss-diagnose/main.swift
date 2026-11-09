@@ -61,6 +61,8 @@ struct Report: Codable {
     var finalText: String
     var updates: [Update]
     var words: [String]
+    /// Nemotron, --trace-punct: [audio s, P(sentence end), P(comma)] per blank frame.
+    var punct: [[Double]]? = nil
 }
 
 func runASR() async throws {
@@ -74,6 +76,7 @@ func runASR() async throws {
     let engine = try factory.speechEngine(for: lang)
     try await engine.load()
     try await engine.warmUp()
+    if flag("trace-punct"), let n = engine as? NemotronEngine { n.tracePunctuation = true }
     let loadSeconds = (ContinuousClock.now - t0).seconds
     let samples = try FileAudioSource.readMono16k(URL(fileURLWithPath: file))
     let realtime = flag("realtime")
@@ -136,7 +139,8 @@ func runASR() async throws {
             engine: "lss-\(engine.id)", language: lang.rawValue, file: file,
             audioSeconds: Double(samples.count) / 16000,
             realtime: realtime, loadSeconds: loadSeconds, processSeconds: processSeconds, finalText: finalText,
-            updates: updates, words: [])
+            updates: updates, words: [],
+            punct: (engine as? NemotronEngine)?.punctTrace.map { [$0.0, Double($0.1), Double($0.2)] })
         try JSONEncoder().encode(report).write(to: URL(fileURLWithPath: out))
     }
 }
@@ -248,7 +252,7 @@ func runPipeline() async throws {
         if let plan {
             try await plan.commit.prepare(from: src, to: target)
             try await plan.draft?.prepare(from: src, to: target)
-            stderr("plan: commit \(plan.commit.id), draft \(plan.draft?.id ?? "-")")
+            stderr("plan: \(plan.commit.id), fallback \(plan.draft?.id ?? "-")")
         }
     }
     stderr("ready in \(String(format: "%.2f", (ContinuousClock.now - t0).seconds)) s; mode \(mode)")
@@ -258,20 +262,18 @@ func runPipeline() async throws {
     let done = AsyncStream.makeStream(of: Void.self)
     let source = FileAudioSource(url: URL(fileURLWithPath: file), realTime: !flag("fast"))
     let pipeline = PipelineCoordinator(
-        config: .init(source: src, mode: mode), audio: source, speech: speech, vad: vad, plan: plan,
+        config: pipelineConfig(src, mode), audio: source, speech: speech, vad: vad, plan: plan,
         onCaption: { state in
             let t = (ContinuousClock.now - start).seconds
-            let text = state.lines.map { l in l.committed + (l.provisional.isEmpty ? "" : " ‹\(l.provisional)›") }
-                .joined(separator: " | ")
-            print(String(format: "%7.2f  ", t) + text)
-            log.add(PipelineLog(t: t, kind: "caption", text: text))
+            print(String(format: "%7.2f  ", t) + state.lines.joined(separator: " | "))
+            log.add(PipelineLog(t: t, kind: "caption", text: state.lines.joined(separator: " ")))
         },
         onEvent: { event in
             let t = (ContinuousClock.now - start).seconds
             switch event {
             case .words(let w): log.add(PipelineLog(t: t, kind: "asr", text: w.joined(separator: " ")))
             case .translation(.committed(let c, let text)): log.add(PipelineLog(t: t, kind: "commit#\(c)", text: text))
-            case .translation(.draft(let c, let text)): log.add(PipelineLog(t: t, kind: "draft#\(c)", text: text))
+            case .block(let i, let text): log.add(PipelineLog(t: t, kind: "block#\(i)", text: text))
             case .error(let e): stderr("error: \(e)")
             case .audioEnded: done.continuation.yield()
             default: break
@@ -284,6 +286,16 @@ func runPipeline() async throws {
     if let out = arg("out") {
         try JSONEncoder().encode(log.items).write(to: URL(fileURLWithPath: out))
     }
+}
+
+/// Block rule overrides for experiments: --block-soft N --block-max N --block-secs S --block-min N.
+func pipelineConfig(_ src: Language, _ mode: CaptionMode) -> PipelineCoordinator.Configuration {
+    var c = PipelineCoordinator.Configuration(source: src, mode: mode)
+    if let v = arg("block-soft").flatMap(Int.init) { c.blocks.softFrom = v }
+    if let v = arg("block-max").flatMap(Int.init) { c.blocks.maxWords = v }
+    if let v = arg("block-secs").flatMap(Double.init) { c.blocks.maxSeconds = v }
+    if let v = arg("block-min").flatMap(Int.init) { c.blocks.minWords = v }
+    return c
 }
 
 final class LogBox: @unchecked Sendable {

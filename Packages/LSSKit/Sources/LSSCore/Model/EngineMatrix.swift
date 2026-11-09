@@ -16,7 +16,7 @@ public enum EngineMatrix {
     )? {
         if target.isSameLanguage(as: source) { return nil }
         switch (source.baseCode, target) {
-        case ("en", .portuguesePT): return (.translateGemma, .appleLowLatency)
+        case ("en", .portuguesePT): return (.appleHighFidelity, .miLMMT)  // D-33 (was TranslateGemma)
         case ("en", .portugueseBR): return (.appleLowLatency, nil)
         case ("pt", .english): return (.appleLowLatency, nil)
         case ("sv", .portuguesePT), ("sv", .portugueseBR): return (.appleHighFidelity, .miLMMT)

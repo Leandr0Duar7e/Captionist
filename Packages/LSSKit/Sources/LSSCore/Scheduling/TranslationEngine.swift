@@ -21,10 +21,11 @@ public enum TranslationPlanError: Error, Equatable {
     case twoAppleModes
 }
 
-/// Which engine translates committed clauses and which one drafts the uncommitted text.
+/// Which engine translates each block, and which one stands in when it is too slow or fails (D-31:
+/// nothing provisional is shown, so the second engine is only a fallback).
 public struct TranslationPlan: Sendable {
     public var commit: any TranslationEngine
-    /// nil: the commit engine also drafts, from a single worker that serves clauses first.
+    /// Fallback on deadline, error or runaway output.
     public var draft: (any TranslationEngine)?
 
     public init(commit: any TranslationEngine, draft: (any TranslationEngine)? = nil) throws {

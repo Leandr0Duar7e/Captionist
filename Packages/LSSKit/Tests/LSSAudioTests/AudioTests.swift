@@ -86,4 +86,18 @@ struct AudioTests {
             #expect(quiet.tick(now: t, written: written, nonZero: false, somethingPlaying: false) == .none)
         }
     }
+
+    @Test("CAP-04: zeros after real sound (a paused video) are not reported")
+    func pausedAfterSound() {
+        var w = CaptureWatchdog()
+        var written = 0
+        for t in stride(from: 0.0, through: 2.0, by: 0.25) {
+            written += 100
+            #expect(w.tick(now: t, written: written, nonZero: true, somethingPlaying: true) == .none)
+        }
+        for t in stride(from: 2.25, through: 30.0, by: 0.25) {
+            written += 100
+            #expect(w.tick(now: t, written: written, nonZero: false, somethingPlaying: true) == .none)
+        }
+    }
 }

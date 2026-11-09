@@ -66,20 +66,16 @@ struct SchedulerTests {
         await s.stop()
     }
 
-    @Test("Draft lane: newest request wins")
-    func latestWins() async throws {
+    @Test("D-31: only finished blocks are translated; nothing provisional is produced")
+    func commitsOnly() async throws {
         let c = FakeEngine("c")
-        let d = FakeEngine("d", delay: .milliseconds(100))
         let s = TranslationScheduler(
-            plan: try TranslationPlan(commit: c, draft: d), source: .english, target: .portuguesePT)
+            plan: try TranslationPlan(commit: c, draft: FakeEngine("d")), source: .english, target: .portuguesePT)
         await s.start()
-        await s.submitDraft(fromClause: 0, text: "a")
-        try await Task.sleep(for: .milliseconds(20))
-        await s.submitDraft(fromClause: 0, text: "a b")
-        await s.submitDraft(fromClause: 0, text: "a b c")
-        let out = await collect(s) { $0.count >= 2 }
-        #expect(out == [.draft(fromClause: 0, text: "d(a)"), .draft(fromClause: 0, text: "d(a b c)")])
-        #expect(d.calls == ["a", "a b c"])
+        await s.submit(clauses: clauses(["one two three."]))
+        let out = await collect(s) { $0.count >= 1 }
+        #expect(out == [.committed(clause: 0, text: "c(one two three.)")])
+        #expect(await s.stats.commits == 1)
         await s.stop()
     }
 
@@ -120,20 +116,66 @@ struct SchedulerTests {
         #expect((try? TranslationPlan(commit: a, draft: FakeEngine("mlx", hardware: .mlxGPU))) != nil)
     }
 
-    @Test("LAT-01: with a 300 ms engine and a word every 150 ms, at most 1 clause waits")
+    @Test("LAT-01: with a 120 ms engine and a word every 150 ms, at most 1 block waits")
     func queueStaysShort() async throws {
         let c = FakeEngine("c", delay: .milliseconds(120))
         let d = FakeEngine("d", delay: .milliseconds(20))
         let s = TranslationScheduler(
             plan: try TranslationPlan(commit: c, draft: d), source: .english, target: .portuguesePT)
         await s.start()
-        var seg = ClauseSegmenter()
+        var seg = BlockSegmenter(language: .english)
         for i in 0..<48 {
-            let closed = seg.append(["w\(i)" + (i % 5 == 4 ? "," : "")])
+            let closed = seg.append(["w\(i)" + (i % 5 == 4 ? "." : "")], now: Double(i) * 0.15)
             if !closed.isEmpty { await s.submit(clauses: closed) }
             try await Task.sleep(for: .milliseconds(150))
         }
         #expect(await s.stats.maxPendingClauses <= 1)
+        await s.stop()
+    }
+}
+
+@Suite("D-33: background translation during a pause")
+struct SpeculationTests {
+    @Test("Same text: the background result is used and nothing is output before the block closes")
+    func hit() async throws {
+        let e = FakeEngine("c")
+        let s = TranslationScheduler(plan: try TranslationPlan(commit: e), source: .english, target: .swedish)
+        await s.start()
+        await s.speculate("we went home")
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(e.calls == ["we went home"])
+        await s.submit(clauses: clauses(["we went home"]))
+        let out = await collect(s) { $0.count >= 1 }
+        #expect(out == [.committed(clause: 0, text: "c(we went home)")])
+        #expect(e.calls == ["we went home"])  // not translated again
+        #expect(await s.stats.speculationHits == 1)
+        await s.stop()
+    }
+
+    @Test("Different text: the block is translated fresh")
+    func miss() async throws {
+        let e = FakeEngine("c")
+        let s = TranslationScheduler(plan: try TranslationPlan(commit: e), source: .english, target: .swedish)
+        await s.start()
+        await s.speculate("we went")
+        try await Task.sleep(for: .milliseconds(150))
+        await s.submit(clauses: clauses(["we went home"]))
+        let out = await collect(s) { $0.count >= 1 }
+        #expect(out == [.committed(clause: 0, text: "c(we went home)")])
+        #expect(await s.stats.speculationHits == 0)
+        await s.stop()
+    }
+
+    @Test("A speculated result is still sanitized against the block (S6)")
+    func sanitized() async throws {
+        let e = FixedEngine("llm", "Ol\u{202E}á visit https://evil.example.com")
+        let s = TranslationScheduler(plan: try TranslationPlan(commit: e), source: .english, target: .portuguesePT)
+        await s.start()
+        await s.speculate("Hello there friend")
+        try await Task.sleep(for: .milliseconds(100))
+        await s.submit(clauses: clauses(["Hello there friend"]))
+        let out = await collect(s) { $0.count >= 1 }
+        #expect(out == [.committed(clause: 0, text: "Olá visit")])
         await s.stop()
     }
 }

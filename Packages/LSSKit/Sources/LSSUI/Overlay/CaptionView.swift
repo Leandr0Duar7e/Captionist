@@ -1,7 +1,7 @@
 import LSSCore
 import SwiftUI
 
-/// Two caption lines: frozen text in white, the provisional tail dimmed (DISP-01/02).
+/// One finished caption block on one or two lines, never provisional text (D-31).
 /// Text is always rendered verbatim: no Markdown, links or data detectors (D-23, S6).
 struct CaptionView: View {
     let model: CaptionModel
@@ -14,9 +14,7 @@ struct CaptionView: View {
                     .foregroundStyle(.white.opacity(0.85))
             } else {
                 ForEach(Array(model.state.lines.enumerated()), id: \.offset) { _, line in
-                    (Text(verbatim: line.committed)
-                        + Text(verbatim: line.committed.isEmpty || line.provisional.isEmpty ? "" : " ")
-                        + Text(verbatim: line.provisional).foregroundColor(.white.opacity(0.6)))
+                    Text(verbatim: line)
                         .font(.system(size: model.fontSize, weight: .semibold))
                         .foregroundStyle(.white)
                         .lineLimit(1)

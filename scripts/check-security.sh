@@ -50,6 +50,9 @@ $leaks"
 writes="$(grep -rnE 'write\(to:|createFile\(|FileManager\.default\.(createDirectory|copyItem|moveItem)|fopen\(' "${APP_SOURCES[@]}")"
 [ -z "$writes" ] && ok "SEC-06 no file writes in app code" || bad "SEC-06 file writes:
 $writes"
+content="$(grep -rnE '(log|logger)\.[a-z]+\(.*(\.block|\.shown|\.words|\.translation)' "${APP_SOURCES[@]}")"
+[ -z "$content" ] && ok "SEC-06 caption content events never logged" || bad "SEC-06 content event logged:
+$content"
 dumps="$(grep -rnE '\b(print|NSLog|os_log)\(' "${APP_SOURCES[@]}")"
 [ -z "$dumps" ] && ok "SEC-06 no print/NSLog/os_log" || bad "SEC-06 print/NSLog:
 $dumps"

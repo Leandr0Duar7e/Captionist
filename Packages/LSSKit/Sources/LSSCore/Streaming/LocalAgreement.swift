@@ -71,6 +71,15 @@ public struct LocalAgreement: Sendable {
         return newly
     }
 
+    /// Commits the pending words as they are (the speaker paused, D-32). Later hypotheses that
+    /// re-transcribe them are stripped by the overlap checks above.
+    public mutating func commitPending() -> [TimedWord] {
+        let words = pending
+        committed += words
+        pending = []
+        return words
+    }
+
     /// Restarts the window at `time` (VAD-04: context reset, or after a long silence).
     public mutating func reset(at time: Double) {
         committed = []

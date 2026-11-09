@@ -34,9 +34,9 @@ public struct SpeechGate: Sendable {
                     inSpeech = false
                     ended = true
                 }
-            } else if inSpeech {
-                lastSpeechTime = time
             }
+            // Between the thresholds: still "in speech" for the hysteresis, but silence is counted
+            // from the last confident speech frame, so a pause is seen sooner (D-32).
         }
         return ended
     }

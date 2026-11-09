@@ -9,14 +9,15 @@ import os
 /// Tokens never revise, but the last word can still grow ("the" → "themes"), so it stays
 /// tentative until the next word starts, a chunk passes without new tokens, or `flush()`.
 public final class NemotronEngine: SpeechEngine, @unchecked Sendable {
-    public let id = "nemotron-320"
+    public var id: String { "nemotron-\(chunkSamples / 16)" }
     private let modelDir: URL
     private let language: Language
     private let computeUnits: MLComputeUnits
     private let log = Logger(subsystem: "lss", category: "nemotron")
 
-    private let chunkSamples = 5120
-    private let melFrames = 32
+    /// From config.json "streaming" (320 ms: 5120 samples / 32 mel frames; 160 ms: 2560 / 16).
+    private var chunkSamples = 5120
+    private var melFrames = 32
     private let lookahead = 96
     private let mel = AudioMelSpectrogram(
         sampleRate: 16000, nMels: 128, nFFT: 512, hopLength: 160, winLength: 400, preemph: 0.97, padTo: 0,
@@ -26,6 +27,12 @@ public final class NemotronEngine: SpeechEngine, @unchecked Sendable {
     private var decoder: MLModel!
     private var joint: MLModel!
     private var vocab: [Int: String] = [:]
+    /// Token ids of sentence-ending and comma pieces (".", "▁.", "?", "!" / ",", "▁,").
+    private var endIds: [Int] = []
+    private var commaIds: [Int] = []
+    /// Diagnostics: per decoder frame where the joint chose blank, (audio s, P(sentence end), P(comma)).
+    public private(set) var punctTrace: [(Double, Float, Float)] = []
+    public var tracePunctuation = false
     private var blank = 0
     private var langMask: MLMultiArray!
 
@@ -45,7 +52,9 @@ public final class NemotronEngine: SpeechEngine, @unchecked Sendable {
     private var audioOffset = 0  // absolute sample index of audio[0]
     private var nextChunk = 0
     private var currentWord = ""  // pieces of the word still growing
-    private var emptyChunks = 0
+    /// Decoder frames since the last emitted token.
+    private var blankFrames = 0
+    static let wordEndFrames = 4
     public private(set) var encoderMs: [Double] = []
 
     public init(modelDir: URL, language: Language, computeUnits: MLComputeUnits = .cpuAndNeuralEngine) {
@@ -64,11 +73,19 @@ public final class NemotronEngine: SpeechEngine, @unchecked Sendable {
             try JSONSerialization.jsonObject(with: Data(contentsOf: modelDir.appendingPathComponent("config.json")))
             as? [String: Any]
         blank = config?["blankTokenId"] as? Int ?? 13087
+        if let streaming = config?["streaming"] as? [String: Any], let mf = streaming["melFrames"] as? Int,
+            mf == 16 || mf == 32
+        {
+            melFrames = mf
+            chunkSamples = mf * 160
+        }
         // vocab.json only, never tokenizer.model (D-23).
         let rawVocab =
             try JSONSerialization.jsonObject(with: Data(contentsOf: modelDir.appendingPathComponent("vocab.json")))
             as? [String: String] ?? [:]
         vocab = Dictionary(uniqueKeysWithValues: rawVocab.compactMap { k, v in Int(k).map { ($0, v) } })
+        endIds = vocab.filter { [".", "?", "!"].contains($0.value.replacingOccurrences(of: "▁", with: "")) }.map(\.key)
+        commaIds = vocab.filter { $0.value.replacingOccurrences(of: "▁", with: "") == "," }.map(\.key)
         let langs =
             try JSONSerialization.jsonObject(with: Data(contentsOf: modelDir.appendingPathComponent("languages.json")))
             as? [String: Any]
@@ -110,6 +127,14 @@ public final class NemotronEngine: SpeechEngine, @unchecked Sendable {
         return update
     }
 
+    public func finalizePending() async -> TranscriptUpdate {
+        // Only once the model itself has seen the word end (no token for 2 frames); otherwise a pause
+        // inside a word ("veícul|o") would split it. The coordinator asks again on the next block.
+        guard !currentWord.isEmpty, blankFrames >= 2 else { return TranscriptUpdate() }
+        defer { currentWord = "" }
+        return TranscriptUpdate(newStable: [currentWord])
+    }
+
     public func reset() async {
         try? resetState()
     }
@@ -124,9 +149,8 @@ public final class NemotronEngine: SpeechEngine, @unchecked Sendable {
             let pieces = try processChunk(nextChunk)
             nextChunk += 1
             if pieces.isEmpty {
-                emptyChunks += 1
-                // Two chunks without tokens: the word in progress (and its punctuation) is finished.
-                if emptyChunks >= 2, !currentWord.isEmpty {
+                // No token for `wordEndFrames` decoder frames (80 ms each): the word is finished.
+                if blankFrames >= Self.wordEndFrames, !currentWord.isEmpty {
                     stable.append(currentWord)
                     currentWord = ""
                     changed = true
@@ -134,7 +158,6 @@ public final class NemotronEngine: SpeechEngine, @unchecked Sendable {
                 continue
             }
             changed = true
-            emptyChunks = 0
             for piece in pieces {
                 let body = piece.drop { $0 == "▁" }
                 if piece.hasPrefix("▁"), !body.isEmpty, body.allSatisfy({ $0.isPunctuation }) {
@@ -147,6 +170,12 @@ public final class NemotronEngine: SpeechEngine, @unchecked Sendable {
                     currentWord += piece
                 }
             }
+        }
+        // A word that just got its punctuation is finished (unless more pieces follow, e.g. "U.S.").
+        if let last = currentWord.last, ",.?!;:".contains(last) {
+            stable.append(currentWord)
+            currentWord = ""
+            changed = true
         }
         trimAudio()
         guard changed else { return TranscriptUpdate() }
@@ -165,6 +194,7 @@ public final class NemotronEngine: SpeechEngine, @unchecked Sendable {
         audio = []
         audioOffset = 0
         nextChunk = 0
+        blankFrames = 0
         currentWord = ""
     }
 
@@ -186,7 +216,7 @@ public final class NemotronEngine: SpeechEngine, @unchecked Sendable {
     private func melChunk(_ k: Int) throws -> MLMultiArray {
         let out = try MLMultiArray(shape: [1, 128, NSNumber(value: melFrames)], dataType: .float32)
         let p = out.dataPointer.assumingMemoryBound(to: Float.self)
-        // Frames 32k ..< 32k+32 are centred at t*160 and need samples [k*5120-256, k*5120+5216).
+        // Frames are centred at t*160 and need samples [k*chunk-256, (k+1)*chunk+96).
         let start = k * chunkSamples - 256
         var seg = [Float](repeating: 0, count: chunkSamples + 352)
         for i in 0..<seg.count where start + i >= 0 { seg[i] = sample(start + i) }
@@ -232,9 +262,19 @@ public final class NemotronEngine: SpeechEngine, @unchecked Sendable {
                     from: MLDictionaryFeatureProvider(dictionary: [
                         "decoder_output": decOut!, "encoder_output": frame!,
                     ]))
-                let tok = Self.argmax(j.featureValue(for: "logits")!.multiArrayValue!)
-                if tok == blank { break }
+                let logits = j.featureValue(for: "logits")!.multiArrayValue!
+                let tok = Self.argmax(logits)
+                if tok == blank {
+                    if symbols == 0 { blankFrames += 1 }
+                    if tracePunctuation {
+                        let (pe, pc) = Self.probabilities(logits, endIds, commaIds)
+                        let sec = Double(chunkSamples) / 16_000
+                        punctTrace.append((Double(k) * sec + Double(t + 1) * sec / Double(frames), pe, pc))
+                    }
+                    break
+                }
                 symbols += 1
+                blankFrames = 0
                 if let piece = vocab[tok], !(piece.hasPrefix("<") && piece.hasSuffix(">")) {
                     pieces.append(piece)
                 }
@@ -268,6 +308,18 @@ public final class NemotronEngine: SpeechEngine, @unchecked Sendable {
         case .float32: a.dataPointer.assumingMemoryBound(to: Float.self)[i]
         default: a[i].floatValue
         }
+    }
+
+    /// Softmax mass of two token sets.
+    static func probabilities(_ a: MLMultiArray, _ x: [Int], _ y: [Int]) -> (Float, Float) {
+        let n = a.count
+        var m = -Float.infinity
+        for i in 0..<n { m = max(m, value(a, i)) }
+        var z: Float = 0
+        for i in 0..<n { z += expf(value(a, i) - m) }
+        let px = x.reduce(Float(0)) { $0 + expf(value(a, $1) - m) } / z
+        let py = y.reduce(Float(0)) { $0 + expf(value(a, $1) - m) } / z
+        return (px, py)
     }
 
     static func argmax(_ a: MLMultiArray) -> Int {

@@ -10,8 +10,15 @@ public protocol SpeechEngine: AnyObject, Sendable {
     func feed(_ samples: [Float]) async throws -> TranscriptUpdate
     /// Commits everything pending (end of stream).
     func flush() async throws -> TranscriptUpdate
+    /// Mid-stream: the speaker paused, so the word(s) still pending are final. Returns them as
+    /// stable without padding or decoding, so a pause closes a block with its last word (D-32).
+    func finalizePending() async -> TranscriptUpdate
     /// Drops all context, e.g. after a long silence (VAD-04).
     func reset() async
+}
+
+extension SpeechEngine {
+    public func finalizePending() async -> TranscriptUpdate { TranscriptUpdate() }
 }
 
 /// Speech probability per chunk of 16 kHz audio.

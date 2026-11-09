@@ -1,32 +1,27 @@
 import Foundation
 
 public enum SchedulerOutput: Equatable, Sendable {
-    /// Final translation of a clause. Never changes afterwards (DISP-01).
+    /// Final translation of a block. Never changes afterwards (DISP-01).
     case committed(clause: Int, text: String)
-    /// Provisional translation of all uncommitted text starting at clause `fromClause`.
-    case draft(fromClause: Int, text: String)
 }
 
-/// Two-lane translation scheduler (D-16, port of `e2e_sim.py` `finals_worker` / `tail_worker`).
-///
-/// Commit lane: each closed clause translated exactly once, in order.
-/// Draft lane: single-flight, newest request wins.
-/// When the plan has no separate draft engine, one worker serves clauses before drafts.
+/// Translates each closed block exactly once, in order, with a deadline (D-31; port of
+/// `e2e_sim.py` `finals_worker`). Nothing provisional is translated or shown.
 public actor TranslationScheduler {
     public nonisolated let outputs: AsyncStream<SchedulerOutput>
     private let continuation: AsyncStream<SchedulerOutput>.Continuation
 
     private let plan: TranslationPlan
-    nonisolated let planIsSplit: Bool
     private let source: Language
     private let target: Language
     private let deadline: Duration
 
     private var finals: [Clause] = []
-    private var draftRequest: (fromClause: Int, text: String)?
-    private var lastDraftText: String?
+    /// Background translation (D-33): newest request, and raw results keyed by the exact source text.
+    /// In memory only, never logged or shown until a block with exactly this text closes.
+    private var speculation: String?
+    private var speculated: [String: String] = [:]
     private var commitWaiter: CheckedContinuation<Void, Never>?
-    private var draftWaiter: CheckedContinuation<Void, Never>?
     private var workers: [Task<Void, Never>] = []
     private var stopped = false
 
@@ -34,8 +29,8 @@ public actor TranslationScheduler {
 
     public struct Stats: Sendable, Equatable {
         public var commits = 0
-        public var drafts = 0
-        public var droppedDrafts = 0
+        public var speculations = 0
+        public var speculationHits = 0
         public var deadlineFallbacks = 0
         /// Commit outputs dropped for being more than 3× the input length (S6).
         public var ratioFallbacks = 0
@@ -44,7 +39,6 @@ public actor TranslationScheduler {
 
     public init(plan: TranslationPlan, source: Language, target: Language, deadline: Duration = .milliseconds(2500)) {
         self.plan = plan
-        planIsSplit = plan.isSplit
         self.source = source
         self.target = target
         self.deadline = deadline
@@ -53,79 +47,69 @@ public actor TranslationScheduler {
 
     public func start() {
         guard workers.isEmpty else { return }
-        if plan.isSplit {
-            workers = [Task { await self.commitLoop(servesDrafts: false) }, Task { await self.draftLoop() }]
-        } else {
-            workers = [Task { await self.commitLoop(servesDrafts: true) }]
-        }
+        workers = [Task { await self.commitLoop() }]
     }
 
     public func stop() {
         stopped = true
+        speculation = nil
+        speculated.removeAll()
         for worker in workers { worker.cancel() }
         workers = []
         commitWaiter?.resume()
         commitWaiter = nil
-        draftWaiter?.resume()
-        draftWaiter = nil
         continuation.finish()
     }
 
-    /// Queues closed clauses for their single committed translation.
+    /// Queues closed blocks for their single translation.
     public func submit(clauses: [Clause]) {
-        let real = clauses.filter { $0.text.hasTranslatableContent }
-        for c in clauses where !c.text.hasTranslatableContent {
-            continuation.yield(.committed(clause: c.index, text: ""))  // MT-07: no engine call
+        for c in clauses {
+            if c.text.hasTranslatableContent {
+                finals.append(c)
+            } else {
+                continuation.yield(.committed(clause: c.index, text: ""))  // MT-07: no engine call
+            }
         }
-        guard !real.isEmpty else { return }
-        finals.append(contentsOf: real)
         stats.maxPendingClauses = max(stats.maxPendingClauses, finals.count)
-        wakeCommit()
+        commitWaiter?.resume()
+        commitWaiter = nil
     }
 
-    /// Replaces the pending draft request (newest wins). Unchanged text is ignored.
-    public func submitDraft(fromClause: Int, text: String) {
-        guard text != lastDraftText else { return }
-        lastDraftText = text
-        guard text.hasTranslatableContent else { return }
-        if draftRequest != nil { stats.droppedDrafts += 1 }
-        draftRequest = (fromClause, text)
-        if plan.isSplit { wakeDraft() } else { wakeCommit() }
+    /// Translates `text` in the background if nothing else is waiting. The result is used only by
+    /// a block whose text is exactly `text`, and it is sanitized against that block then (S6).
+    public func speculate(_ text: String) {
+        guard text.hasTranslatableContent, speculated[text] == nil, finals.isEmpty else { return }
+        speculation = text
+        commitWaiter?.resume()
+        commitWaiter = nil
     }
 
-    // MARK: - Workers
+    // MARK: - Worker
 
-    private func commitLoop(servesDrafts: Bool) async {
+    private func commitLoop() async {
         while !stopped && !Task.isCancelled {
             if !finals.isEmpty {
                 let clause = finals.removeFirst()
-                let text = await translateWithDeadline(clause.text)
+                let text: String
+                if let raw = speculated.removeValue(forKey: clause.text), let out = displayable(raw, clause.text) {
+                    stats.speculationHits += 1
+                    text = out
+                } else {
+                    text = await translateWithDeadline(clause.text)
+                }
                 stats.commits += 1
                 continuation.yield(.committed(clause: clause.index, text: text))
-            } else if servesDrafts, let req = draftRequest {
-                draftRequest = nil
-                if let out = displayable(try? await plan.commit.translate(req.text, from: source, to: target), req.text)
-                {
-                    stats.drafts += 1
-                    continuation.yield(.draft(fromClause: req.fromClause, text: out))
+            } else if let text = speculation {
+                speculation = nil
+                stats.speculations += 1
+                let (commit, source, target) = (plan.commit, self.source, self.target)
+                let raw = await withDeadline(deadline) { try await commit.translate(text, from: source, to: target) }
+                if let raw {
+                    if speculated.count >= 4 { speculated.removeAll() }
+                    speculated[text] = raw
                 }
             } else {
                 await withCheckedContinuation { commitWaiter = $0 }
-            }
-        }
-    }
-
-    private func draftLoop() async {
-        guard let engine = plan.draft else { return }
-        while !stopped && !Task.isCancelled {
-            if let req = draftRequest {
-                draftRequest = nil
-                if let out = displayable(try? await engine.translate(req.text, from: source, to: target), req.text) {
-                    stats.drafts += 1
-                    continuation.yield(.draft(fromClause: req.fromClause, text: out))
-                }
-            } else {
-                await withCheckedContinuation { draftWaiter = $0 }
             }
         }
     }
@@ -159,14 +143,4 @@ public actor TranslationScheduler {
     }
 
     static let maxRatio = 3
-
-    private func wakeCommit() {
-        commitWaiter?.resume()
-        commitWaiter = nil
-    }
-
-    private func wakeDraft() {
-        draftWaiter?.resume()
-        draftWaiter = nil
-    }
 }
