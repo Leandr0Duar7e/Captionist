@@ -35,7 +35,7 @@ Measured on an M3 Pro (18 GB), on public test sets (FLEURS) and real broadcast c
 ## Requirements
 
 - Mac with Apple silicon, macOS 26.4 or newer
-- Xcode 27.1 (`.xcode-version`) and the tools in `Brewfile` (`brew bundle`)
+- Xcode 27.2 (`.xcode-version`) and the tools in `Brewfile` (`brew bundle`)
 - An Apple Development signing identity (a free Apple ID works)
 - ~15 GB free disk during setup (~5 GB afterwards)
 
