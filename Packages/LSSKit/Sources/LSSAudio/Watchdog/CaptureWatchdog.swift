@@ -38,6 +38,10 @@ public struct CaptureWatchdog: Sendable {
             lastWritten = written
             lastProgressTime = now
             rebuildsInARow = 0
+        } else if !somethingPlaying {
+            // A tap-only aggregate gets no callbacks while no app plays sound: that is idle, not a
+            // stall (it caused a pointless rebuild 3 s after every start).
+            lastProgressTime = now
         }
         let start = lastProgressTime ?? now
         if lastProgressTime == nil { lastProgressTime = now }

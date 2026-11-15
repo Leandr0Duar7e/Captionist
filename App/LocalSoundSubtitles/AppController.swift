@@ -35,6 +35,9 @@ final class AppController {
     }
 
     func start() {
+        // A previous run that ended with the delay device selected would leave the Mac silent.
+        OutputRouter.recoverAtLaunch()
+        menu.headStartAvailable = OutputRouter.isDriverInstalled
         panel.orderFrontRegardless()
         // S8: pause on lock, sleep and fast user switch.
         systemEvents = SystemEventsMonitor { [weak self] reason, active in self?.systemChanged(reason, active) }
@@ -57,12 +60,14 @@ final class AppController {
     /// Stops capture and clears captions and history; loaded engines stay warm for the resume (S7, S8).
     private func pause() async {
         await stopPipeline()
+        OutputRouter.restore()  // nothing plays the delayed sound while paused
         model.status = nil
         model.state = .empty
         menu.setStatus("Paused", icon: .paused)
     }
 
     func shutdown() {
+        OutputRouter.restore()  // first: quitting must never leave the Mac silent
         let p = pipeline
         pipeline = nil
         Task { await p?.stop() }
@@ -76,7 +81,9 @@ final class AppController {
         let target: Language? =
             d.object(forKey: "target") == nil
             ? .portuguesePT : d.string(forKey: "target").flatMap(Language.init(rawValue:))
-        return .init(enabled: d.object(forKey: "enabled") as? Bool ?? true, source: source, target: target)
+        return .init(
+            enabled: d.object(forKey: "enabled") as? Bool ?? true, source: source, target: target,
+            headStart: false)  // D-34: sync always starts off; all sound is delayed while it is on
     }
 
     private func save(_ s: MenuBarController.Selection) {
@@ -94,10 +101,12 @@ final class AppController {
     }
 
     private func label(_ s: MenuBarController.Selection) -> String {
-        switch CaptionMode.resolve(source: s.source, target: s.target) {
-        case .transcribe: "\(s.source.displayName) captions"
-        case .translate(let t): "\(s.source.displayName) → \(t.displayName)"
-        }
+        let base =
+            switch CaptionMode.resolve(source: s.source, target: s.target) {
+            case .transcribe: "\(s.source.displayName) captions"
+            case .translate(let t): "\(s.source.displayName) → \(t.displayName)"
+            }
+        return s.headStart ? base + " · synced" : base
     }
 
     // MARK: - Pipeline lifecycle
@@ -105,6 +114,7 @@ final class AppController {
     private func switchTo(_ selection: MenuBarController.Selection) async {
         guard selection.enabled else {
             await stopPipeline()
+            OutputRouter.restore()
             model.status = nil
             model.state = .empty
             menu.setStatus("Captions off", icon: .off)
@@ -140,15 +150,23 @@ final class AppController {
             await speech.reset()
             await vad.reset()
 
-            let model = self.model
-            let menu = self.menu
-            let capture = SystemAudioCapture { event in
-                Task { @MainActor in AppController.handle(event, model: model, menu: menu) }
+            // Head-start mode (D-34): route the output through the delay device; the capture plays the
+            // sound to the real device 1.5 s later. Otherwise make sure the output is the real device.
+            var playback: SystemAudioCapture.Playback?
+            if selection.headStart, OutputRouter.isDriverInstalled {
+                playback = .init(realDeviceUID: try OutputRouter.enable())
+            } else {
+                OutputRouter.restore()
             }
+            let capture = SystemAudioCapture(playback: playback) { [weak self] event in
+                Task { @MainActor in self?.captureEvent(event) }
+            }
+            var config = PipelineCoordinator.Configuration(source: selection.source, mode: mode)
+            config.playbackDelay = playback?.delay
             let p = PipelineCoordinator(
-                config: .init(source: selection.source, mode: mode), audio: capture, speech: speech, vad: vad,
+                config: config, audio: capture, speech: speech, vad: vad,
                 plan: plan,
-                onCaption: { state in await MainActor.run { model.state = state } },
+                onCaption: { [model] state in await MainActor.run { model.state = state } },
                 onEvent: { [log] event in
                     // S7: error text may contain transcript words.
                     if case .error(let e) = event { log.error("pipeline error: \(e, privacy: .private)") }
@@ -196,7 +214,17 @@ final class AppController {
         return v
     }
 
-    private static func handle(_ event: SystemAudioCapture.Event, model: CaptionModel, menu: MenuBarController) {
+    private func captureEvent(_ event: SystemAudioCapture.Event) {
+        // The user picked another sound output while head-start mode was on: turn the mode off
+        // (the delayed playback would otherwise go on to a device nobody chose).
+        if case .rebuilt(let reason) = event, reason == "default output changed", running?.headStart == true,
+            !OutputRouter.isActive
+        {
+            log.info("head start off: output changed by the user")
+            menu.setHeadStart(false)
+            apply(menu.selection)
+            return
+        }
         switch event {
         case .silentWhilePlaying:
             model.status =

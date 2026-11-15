@@ -16,6 +16,11 @@ public actor PipelineCoordinator {
         /// Silence after which the open block is translated in the background, so the translation is
         /// ready when the pause closes it (D-33). Used only if the text is exactly the same then.
         public var speculateAfter: Double = 0.15
+        /// Head-start mode (D-34): playback is delayed by this much, so a block is held until its
+        /// first word is heard. nil: show blocks as soon as they are ready.
+        public var playbackDelay: Double?
+        /// How long before arriving from the recognizer a word started being spoken (≈ ASR lag).
+        public var spokenBeforeArrival: Double = 0.6
 
         public init(source: Language, mode: CaptionMode) {
             self.source = source
@@ -43,6 +48,8 @@ public actor PipelineCoordinator {
     /// Latest tentative words (sanitized), the word a pause would finalize.
     private var tentative: [String] = []
     private var lastPublished = CaptionState.empty
+    /// Block index → when its first word is heard (head-start mode only).
+    private var heardAt: [Int: Double] = [:]
     private var tasks: [Task<Void, Never>] = []
     private var didResetForSilence = false
     private let started = ContinuousClock.now
@@ -165,9 +172,15 @@ public actor PipelineCoordinator {
     private func closed(_ blocks: [Clause]) async {
         guard !blocks.isEmpty else { return }
         for b in blocks { onEvent(.block(index: b.index, text: b.text)) }
+        if let delay = config.playbackDelay {
+            for b in blocks { heardAt[b.index] = b.firstWordAt - config.spokenBeforeArrival + delay }
+        }
         switch config.mode {
         case .transcribe:
-            for b in blocks { presenter.add(index: b.index, text: b.text, now: now) }
+            for b in blocks {
+                presenter.add(
+                    index: b.index, text: b.text, now: now, notBefore: heardAt.removeValue(forKey: b.index) ?? 0)
+            }
         case .translate:
             await scheduler?.submit(clauses: blocks)
         }
@@ -181,7 +194,9 @@ public actor PipelineCoordinator {
     private func consumeTranslations(_ scheduler: TranslationScheduler) async {
         for await output in scheduler.outputs {
             onEvent(.translation(output))
-            if case .committed(let index, let text) = output { presenter.add(index: index, text: text, now: now) }
+            if case .committed(let index, let text) = output {
+                presenter.add(index: index, text: text, now: now, notBefore: heardAt.removeValue(forKey: index) ?? 0)
+            }
         }
     }
 

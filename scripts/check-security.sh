@@ -73,4 +73,52 @@ have="$(git -C vendor/whisper.cpp rev-parse HEAD 2>/dev/null)"
 grep -q -- '-onlyUsePackageVersionsFromResolvedFile' scripts/build-app.sh && ok "SEC-09 build uses Package.resolved only" \
   || bad "SEC-09 build-app.sh may resolve packages"
 
+# SEC-10 (S11): head-start driver (D-34). Pinned source, output only, no network/file/exec, built and
+# installed only from that source, signed by our team; the app never installs it.
+pin="$(sed -n 's/^- `LSSDelay.c` sha256 `\([0-9a-f]*\)`.*/\1/p' Driver/LSSDelay/README.md)"
+have="$(shasum -a 256 Driver/LSSDelay/LSSDelay.c | cut -d' ' -f1)"
+[ -n "$pin" ] && [ "$pin" = "$have" ] && ok "SEC-10 LSSDelay.c matches its pinned hash" \
+  || bad "SEC-10 Driver/LSSDelay/LSSDelay.c changed (sha256 $have, pinned ${pin:-none}): review, then update the pin"
+fetch="$(grep -rnE 'FetchContent|ExternalProject|GIT_REPOSITORY|curl |git clone' Driver scripts/build-driver.sh)"
+[ -z "$fetch" ] && ok "SEC-10 driver build fetches nothing" || bad "SEC-10 driver build fetches:
+$fetch"
+plist="Driver/LSSDelay/Info.plist"
+grep -qE 'AudioServerPlugIn_(MachServices|Network)' "$plist" && bad "SEC-10 Info.plist asks for mach services or network" \
+  || ok "SEC-10 Info.plist: no mach services, no network"
+team="$(sed -n 's/^DEVELOPMENT_TEAM *= *\([A-Z0-9]*\).*/\1/p' App/Local.xcconfig 2>/dev/null)"
+req="anchor apple generic and certificate leaf[subject.OU] = \"$team\" and identifier \"local.lss.delay\""
+drv_checks() {  # $1 = driver bundle, $2 = label
+  local d="$1" l="$2" sig imports odd
+  sig="$(codesign -dv "$d" 2>&1)"
+  [[ "$sig" == *"flags="*"(runtime)"* ]] && ok "SEC-10 $l: hardened runtime" || bad "SEC-10 $l: hardened runtime off"
+  [ -z "$(codesign -d --entitlements - --xml "$d" 2>/dev/null)" ] && ok "SEC-10 $l: no entitlements" \
+    || bad "SEC-10 $l: has entitlements"
+  [ -n "$team" ] && codesign --verify --strict -R="$req" "$d" 2>/dev/null && ok "SEC-10 $l: signed by our team" \
+    || bad "SEC-10 $l: not signed by team ${team:-?} as local.lss.delay"
+  imports="$(nm -u "$d/Contents/MacOS/LSSDelay" | grep -E 'socket|connect|_open|fopen|exec|posix_spawn|fork|dlopen|NSURL|CFURLCreate|CFReadStream|CFWriteStream')"
+  [ -z "$imports" ] && ok "SEC-10 $l: no network/file/exec imports" || bad "SEC-10 $l: imports $imports"
+  odd="$(find "$d" -type l -o ! -type f ! -type d)"
+  [ -z "$odd" ] && ok "SEC-10 $l: no links or special files" || bad "SEC-10 $l: $odd"
+}
+[ -d build/LSSDelay.driver ] && drv_checks build/LSSDelay.driver "built driver"
+inst="/Library/Audio/Plug-Ins/HAL/LSSDelay.driver"
+if [ -d "$inst" ]; then
+  drv_checks "$inst" "installed driver"
+  [ -d build/LSSDelay.driver ] && { [ "$(shasum -a 256 "$inst/Contents/MacOS/LSSDelay" | cut -d' ' -f1)" = \
+    "$(shasum -a 256 build/LSSDelay.driver/Contents/MacOS/LSSDelay | cut -d' ' -f1)" ] \
+    && ok "SEC-10 installed driver = built driver" || bad "SEC-10 installed driver differs from build/ (reinstall)"; }
+  perms="$(find "$inst" \( ! -user root -o ! -group wheel -o -perm -g+w -o -perm -o+w \) | head -3)"
+  [ -z "$perms" ] && ok "SEC-10 installed driver root:wheel, not group/world-writable" || bad "SEC-10 installed driver perms: $perms"
+  inputs="$(system_profiler SPAudioDataType 2>/dev/null | sed -n '/LocalSoundSubtitles Delay:/,/^$/p' | grep -c 'Input Channels')"
+  [ "$inputs" = 0 ] && ok "SEC-10 installed device has no input (nothing can record through it)" \
+    || bad "SEC-10 LocalSoundSubtitles Delay exposes an input"
+fi
+app_inst="$(grep -rnE 'Plug-Ins/HAL|AuthorizationExecuteWithPrivileges|SMJobBless|SMAppService|AuthorizationCreate' "${APP_SOURCES[@]}")"
+[ -z "$app_inst" ] && ok "SEC-10 app code never installs the driver or escalates" || bad "SEC-10 app installs/escalates:
+$app_inst"
+if [ -n "$APP" ]; then
+  [ -z "$(find "$APP" -name '*.driver' | head -1)" ] && ok "SEC-10 no driver inside the app bundle" \
+    || bad "SEC-10 a .driver is inside the app bundle"
+fi
+
 exit $fail

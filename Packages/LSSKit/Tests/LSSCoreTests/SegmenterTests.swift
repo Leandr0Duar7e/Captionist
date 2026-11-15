@@ -16,6 +16,14 @@ struct BlockSegmenterTests {
         #expect(texts(s.append(["now?"], now: 0)) == ["How now?"])
     }
 
+    @Test("A block records when its first word arrived (head start, D-34)")
+    func firstWordAt() {
+        var s = BlockSegmenter(language: .english)
+        _ = s.append(["Hello"], now: 3.0)
+        let closed = s.append(["world."], now: 3.4)
+        #expect(closed.map(\.firstWordAt) == [3.0])
+    }
+
     @Test("A one-word sentence waits to merge with the next words")
     func shortSentence() {
         var s = BlockSegmenter(language: .english)

@@ -11,6 +11,7 @@
 !/.githooks/
 !/App/
 !/Packages/
+!/Driver/
 !/scripts/
 !/vendor/
 

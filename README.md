@@ -22,14 +22,12 @@ Measured on an M3 Pro (18 GB), on public test sets (FLEURS) and real broadcast c
 
 - **Our own streaming speech model.** We convert NVIDIA's Nemotron 3.5 streaming ASR to Core ML ourselves, at a 320 ms chunk size, so it runs on the Neural Engine. It emits words as they are spoken, never rewrites them, and matches the PyTorch original token for token.
 - **Swedish streaming with Whisper.** Whisper isn't a streaming model. A 4 s window slides every 0.2 s, and words are shown only once two passes agree. A voice-activity gate and a text sanitizer suppress Whisper's hallucinations in silence ("Textning…").
-- **Two translation lanes.** Speech is cut into short clauses:
-  - **Commit lane:** each finished clause is translated once, by the best-quality engine, and frozen on screen.
-  - **Draft lane:** the unfinished tail is re-translated on every update by the fastest engine, shown dimmed, and the newest request wins.
-  This gives sub-second captions without flicker.
+- **Final-only caption blocks.** Speech is cut into blocks at sentence ends, short pauses, commas and clause words. Each block is translated once and shown whole; a new block replaces the old one. Nothing provisional is shown and nothing is corrected. A block still being spoken is translated in the background during pauses, so it is ready when the block closes.
 - **Real European Portuguese.** Every local LLM writes Brazilian Portuguese, even when told not to. Only TranslateGemma (once a long-context config bug is patched) and Apple's high-fidelity mode produce genuine pt-PT, so those handle the final text and faster engines do the drafts.
 - **Engine scheduling around Apple's limits.** Apple Translation serves one request at a time system-wide, so a pair never uses two Apple modes at once.
 - **Capture that keeps up.** Audio comes from a Core Audio process tap. The real-time callback only copies samples into a lock-free ring buffer, and a watchdog rebuilds the tap if it stalls or goes silent.
-- **Readable captions.** Two lines of up to 42 characters. Committed text never moves, the provisional tail is dimmed with its last word hidden, and captions fade after 4 s.
+- **Readable captions.** Two balanced lines of up to 42 characters, shown for at least 1 s and faded after reading time.
+- **Sync Captions to Video (optional).** For films and series: a small virtual audio device (Apple's sample driver, adapted) tells video players that sound comes out 1.5 s late, so they hold the picture back. The app hears the sound at once, plays it to your speakers 1.5 s later, and captions land when the words are spoken. All Mac sound is delayed while it is on, so it is off at every launch.
 - **Supply-chain care.** Models come from their official publishers at pinned commits. The sandboxed app hash-checks every model against hashes sealed into its own signature before loading it, on every launch. Conversions run in a macOS sandbox with no access to credentials or `.git`. Python dependencies are hash-locked.
 
 ## Requirements
@@ -57,6 +55,8 @@ On first start macOS asks for **System Audio Recording** permission; allow it. P
 **TranslateGemma** (used for European-Portuguese output) is a gated model: accept its terms at <https://huggingface.co/google/translategemma-4b-it>, create a read-only token, and run `HF_TOKEN=hf_… scripts/setup-models.sh`. Without it, use `scripts/setup-models.sh --skip-gemma`.
 
 Already cloned without `--recursive`? Run `git submodule update --init`.
+
+Optional, for **Sync Captions to Video**: `scripts/build-driver.sh`, read `scripts/install-driver.sh`, then `sudo scripts/install-driver.sh <sha256 printed by the build>`. Remove it with `sudo scripts/uninstall-driver.sh`. If sound ever stops after the app crashed while synced, pick your speakers in Control Center › Sound, or relaunch the app.
 
 ## Models
 

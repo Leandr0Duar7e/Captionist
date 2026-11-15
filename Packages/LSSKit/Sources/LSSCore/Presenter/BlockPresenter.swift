@@ -17,19 +17,20 @@ public struct BlockPresenter: Sendable {
     /// With more blocks than this waiting, skip to the newest (DISP-05).
     public var maxBacklog = 2
 
-    private var ready: [Int: String] = [:]
+    private var ready: [Int: (text: String, notBefore: Double)] = [:]
     private var nextIndex = 0
-    private var queue: [String] = []
+    private var queue: [(text: String, notBefore: Double)] = []
     private var current: (text: String, shownAt: Double)?
 
     public init() {}
 
     /// A finished block (source text or its translation). Empty text is skipped.
-    public mutating func add(index: Int, text: String, now: Double) {
-        ready[index] = text
+    /// `notBefore`: head-start mode (D-34) holds a block until its first word is heard.
+    public mutating func add(index: Int, text: String, now: Double, notBefore: Double = 0) {
+        ready[index] = (text, notBefore)
         while let t = ready.removeValue(forKey: nextIndex) {
             nextIndex += 1
-            if !t.isEmpty { queue.append(t) }
+            if !t.text.isEmpty { queue.append(t) }
         }
         advance(now: now)
     }
@@ -39,7 +40,8 @@ public struct BlockPresenter: Sendable {
         guard !queue.isEmpty else { return }
         if let c = current, now - c.shownAt < minShow, !isFaded(now: now) { return }
         if queue.count > maxBacklog { queue.removeFirst(queue.count - 1) }
-        current = (queue.removeFirst(), now)
+        guard now >= queue[0].notBefore else { return }
+        current = (queue.removeFirst().text, now)
     }
 
     public func state(now: Double) -> CaptionState {

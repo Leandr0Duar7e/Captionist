@@ -6,11 +6,15 @@ public struct Clause: Equatable, Sendable {
     public var text: String
     /// Range of the block in the stable word stream.
     public var words: Range<Int>
+    /// When the block's first word arrived from the recognizer (pipeline clock, s); head-start
+    /// mode uses it to show the block when that word is heard (D-34).
+    public var firstWordAt: Double
 
-    public init(index: Int, text: String, words: Range<Int>) {
+    public init(index: Int, text: String, words: Range<Int>, firstWordAt: Double = 0) {
         self.index = index
         self.text = text
         self.words = words
+        self.firstWordAt = firstWordAt
     }
 }
 
@@ -160,7 +164,8 @@ public struct BlockSegmenter: Sendable {
     private mutating func close(count: Int) -> Clause {
         let n = min(max(count, 1), open.count)
         let clause = Clause(
-            index: nextIndex, text: open.prefix(n).joined(separator: " "), words: consumed..<(consumed + n))
+            index: nextIndex, text: open.prefix(n).joined(separator: " "), words: consumed..<(consumed + n),
+            firstWordAt: openedAt ?? 0)
         nextIndex += 1
         consumed += n
         open.removeFirst(n)

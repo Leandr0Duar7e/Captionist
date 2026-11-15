@@ -9,17 +9,24 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         public var source: Language
         /// nil: transcribe only.
         public var target: Language?
+        /// Head-start mode (D-34): delay picture and sound so captions arrive on time.
+        public var headStart: Bool
 
-        public init(enabled: Bool, source: Language, target: Language?) {
+        public init(enabled: Bool, source: Language, target: Language?, headStart: Bool = false) {
             self.enabled = enabled
             self.source = source
             self.target = target
+            self.headStart = headStart
         }
     }
 
     public var onChange: ((Selection) -> Void)?
     public var onQuit: (() -> Void)?
     public private(set) var selection: Selection
+    /// False when the head-start audio driver is not installed: the menu item is disabled.
+    public var headStartAvailable = false {
+        didSet { rebuild() }
+    }
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private var status = "Starting…"
 
@@ -104,6 +111,18 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(targetItem)
         menu.addItem(.separator())
 
+        let sync = NSMenuItem(
+            title: "Sync Captions to Video (all sound, calls too, 1.5 s later)", action: #selector(toggleHeadStart),
+            keyEquivalent: "")
+        sync.target = self
+        sync.state = selection.headStart ? .on : .off
+        sync.isEnabled = headStartAvailable
+        if !headStartAvailable {
+            sync.toolTip = "Needs the audio driver: scripts/build-driver.sh, then sudo scripts/install-driver.sh"
+        }
+        menu.addItem(sync)
+        menu.addItem(.separator())
+
         let quit = NSMenuItem(title: "Quit LocalSoundSubtitles", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
@@ -112,6 +131,17 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
     @objc private func toggleEnabled() {
         selection.enabled.toggle()
         changed()
+    }
+
+    @objc private func toggleHeadStart() {
+        selection.headStart.toggle()
+        changed()
+    }
+
+    /// The app turned head-start mode off (e.g. the user picked another sound output).
+    public func setHeadStart(_ on: Bool) {
+        selection.headStart = on
+        rebuild()
     }
 
     @objc private func pickSource(_ sender: NSMenuItem) {

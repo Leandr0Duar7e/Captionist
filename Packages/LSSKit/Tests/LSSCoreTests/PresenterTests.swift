@@ -24,6 +24,20 @@ struct PresenterTests {
         #expect(p.state(now: 1.2).lines == ["segundo"])
     }
 
+    @Test("Head start (D-34): a ready block waits until its first word is heard, then shows")
+    func notBefore() {
+        var p = BlockPresenter()
+        p.add(index: 0, text: "cedo demais", now: 1.0, notBefore: 2.4)
+        #expect(p.state(now: 1.0).isEmpty)
+        p.advance(now: 2.3)
+        #expect(p.state(now: 2.3).isEmpty)
+        p.advance(now: 2.4)
+        #expect(p.state(now: 2.4).lines == ["cedo demais"])
+        // a block that is ready only after its words were heard shows at once
+        p.add(index: 1, text: "tarde", now: 5.0, notBefore: 3.0)
+        #expect(p.state(now: 5.0).lines == ["tarde"])
+    }
+
     @Test("A block stays at least 1 s before the next one replaces it")
     func minShow() {
         var p = BlockPresenter()

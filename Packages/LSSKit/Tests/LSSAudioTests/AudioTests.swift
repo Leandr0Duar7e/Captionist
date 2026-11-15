@@ -67,6 +67,24 @@ struct AudioTests {
         #expect(actions.allSatisfy { $0 == .rebuild })
     }
 
+    @Test("CAP-03: no callbacks while no app plays sound is idle, not a stall")
+    func idleIsNotStall() {
+        var w = CaptureWatchdog()
+        var actions: [CaptureWatchdog.Action] = []
+        for t in stride(from: 0.0, through: 20.0, by: 0.25) {
+            let a = w.tick(now: t, written: 0, nonZero: false, somethingPlaying: false)
+            if a != .none { actions.append(a) }
+        }
+        #expect(actions.isEmpty)
+        // a stall still counts once something plays
+        var later: [CaptureWatchdog.Action] = []
+        for t in stride(from: 20.25, through: 24.0, by: 0.25) {
+            let a = w.tick(now: t, written: 0, nonZero: false, somethingPlaying: true)
+            if a != .none { later.append(a) }
+        }
+        #expect(later == [.rebuild])
+    }
+
     @Test("CAP-04: zeros while something plays are reported within 5 s, and recovery too")
     func silence() {
         var w = CaptureWatchdog()
