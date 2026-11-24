@@ -149,7 +149,7 @@ static Boolean								gBox_Acquired					= true;
 static pthread_mutex_t						gDevice_IOMutex					= PTHREAD_MUTEX_INITIALIZER;
 static Float64								gDevice_SampleRate				= 48000.0;	// LSS: was 44100
 //	LSS: the presentation latency players are told about. Fixed: players read it once per stream.
-static const Float64						kDevice_DelaySeconds			= 1.5;
+static const Float64						kDevice_DelaySeconds			= 5.0;	// LSS: v0.5 quality mode (research/19, 20)
 static UInt64								gDevice_IOIsRunning				= 0;
 static const UInt32							kDevice_RingBufferSize			= 16384;
 static Float64								gDevice_HostTicksPerFrame		= 0.0;

@@ -131,6 +131,15 @@ struct HashTests {
         #expect(failure(f) == .changed(model: "test", file: "enc.mlmodelc/coremldata.bin"))
     }
 
+    @Test("D-50: an unlisted whisper.cpp encoder next to the GGML is rejected (whisper.cpp would load it)")
+    func unlistedWhisperEncoder() throws {
+        let f = try Fixture(["ggml-model-q5_0.bin": "ggml"])
+        defer { f.cleanup() }
+        try f.verify()
+        try Fixture.write("mil", to: f.url("ggml-model-encoder.mlmodelc/model.mil"))
+        #expect(failure(f) == .unexpectedFile(model: "test", file: "ggml-model-encoder.mlmodelc/model.mil"))
+    }
+
     @Test("An optional folder may be absent, but is fully checked when present")
     func optionalFolder() throws {
         let f = try Fixture(files, optionalDirs: ["enc.mlmodelc"])

@@ -9,11 +9,10 @@ import os
 /// launch re-hashes what it uses, and no engine parses unverified bytes.
 public final class ModelRegistry: Sendable {
     public enum ModelID: String, Sendable, CaseIterable {
-        case nemotron320 = "nemotron320"
+        case nemotronUnified = "nemotron-unified"
         case sileroVAD = "silero-vad"
-        case kbWhisperSmall = "kb-whisper-small"
+        case kbWhisperMedium = "kb-whisper-medium"
         case miLMMT = "milmmt-46-1b"
-        case translateGemma = "translategemma-4b"
     }
 
     public enum RegistryError: Error, CustomStringConvertible {
@@ -105,11 +104,10 @@ public final class ModelRegistry: Sendable {
 
     // MARK: Paths (verified only)
 
-    public func nemotron() throws -> URL { try url(.nemotron320) }
+    public func nemotronUnified() throws -> URL { try url(.nemotronUnified) }
     public func sileroVAD() throws -> URL { try url(.sileroVAD).appendingPathComponent("silero_vad.mlmodelc") }
-    public func kbWhisperSmall() throws -> URL {
-        try url(.kbWhisperSmall).appendingPathComponent("ggml-model-q5_0.bin")
+    public func kbWhisperMedium() throws -> URL {
+        try url(.kbWhisperMedium).appendingPathComponent("ggml-model-q5_0.bin")
     }
     public func miLMMT() throws -> URL { try url(.miLMMT) }
-    public func translateGemma() throws -> URL { try url(.translateGemma) }
 }

@@ -6,23 +6,16 @@ import MLXLMCommon
 import Tokenizers
 import os
 
-/// LLM translators on the GPU through MLX Swift (D-18): MiLMMT-46-1B 8-bit and TranslateGemma-4B 4-bit.
+/// LLM translator on the GPU through MLX Swift (D-18): MiLMMT-46-1B 8-bit.
 /// Prompts and generation settings are ported from `bench/scripts/mt_mlx.py`.
 public final class MLXTranslationEngine: TranslationEngine, @unchecked Sendable {
-    public enum Kind: String, Sendable {
-        case miLMMT = "milmmt-1b-8bit"
-        case translateGemma = "translategemma-4b-4bit"
-    }
-
-    public let kind: Kind
-    public var id: String { kind.rawValue }
+    public let id = "milmmt-1b-8bit"
     public let hardware = EngineHardware.mlxGPU
     private let directory: URL
     private let loader = ContainerLoader()
     private let log = Logger(subsystem: "lss", category: "mlx")
 
-    public init(kind: Kind, directory: URL) {
-        self.kind = kind
+    public init(directory: URL) {
         self.directory = directory
     }
 
@@ -34,29 +27,13 @@ public final class MLXTranslationEngine: TranslationEngine, @unchecked Sendable 
         let container = try await loader.container(directory)
         let words = text.split(separator: " ").count
         let maxTokens = min(400, 3 * words + 24)
-        let kind = self.kind
         // One generation at a time on the GPU across all MLX engines (D-17).
         return try await MLXGate.shared.run {
             try await container.perform { context in
-                let tokens: [Int]
-                switch kind {
-                case .miLMMT:
-                    let s = source.englishName
-                    let t = target.englishName
-                    tokens = context.tokenizer.encode(
-                        text: "Translate this from \(s) to \(t):\n\(s): \(text)\n\(t):", addSpecialTokens: true)
-                case .translateGemma:
-                    let content: [[String: any Sendable]] = [
-                        [
-                            "type": "text",
-                            "source_lang_code": source == .english
-                                ? "en" : (source.baseCode == "pt" ? "pt-BR" : source.baseCode),
-                            "target_lang_code": target.rawValue,
-                            "text": text,
-                        ]
-                    ]
-                    tokens = try context.tokenizer.applyChatTemplate(messages: [["role": "user", "content": content]])
-                }
+                let s = source.englishName
+                let t = target.englishName
+                let tokens = context.tokenizer.encode(
+                    text: "Translate this from \(s) to \(t):\n\(s): \(text)\n\(t):", addSpecialTokens: true)
                 let input = LMInput(text: .init(tokens: MLXArray(tokens)))
                 let params = GenerateParameters(maxTokens: maxTokens, temperature: 0)
                 let (stream, task) = try generateTokensTask(input: input, parameters: params, context: context)
@@ -65,8 +42,7 @@ public final class MLXTranslationEngine: TranslationEngine, @unchecked Sendable 
                 for await event in stream {
                     guard case .token(let id) = event else { continue }
                     out.append(id)
-                    if kind == .miLMMT, context.tokenizer.decode(tokenIds: [id], skipSpecialTokens: true).contains("\n")
-                    {
+                    if context.tokenizer.decode(tokenIds: [id], skipSpecialTokens: true).contains("\n") {
                         stoppedEarly = true
                         break
                     }
@@ -74,7 +50,7 @@ public final class MLXTranslationEngine: TranslationEngine, @unchecked Sendable 
                 if stoppedEarly { task.cancel() }
                 await task.value
                 var result = context.tokenizer.decode(tokenIds: out, skipSpecialTokens: true)
-                if let nl = result.firstIndex(of: "\n"), kind == .miLMMT { result = String(result[..<nl]) }
+                if let nl = result.firstIndex(of: "\n") { result = String(result[..<nl]) }
                 return result.trimmingCharacters(in: .whitespacesAndNewlines)
             }
         }

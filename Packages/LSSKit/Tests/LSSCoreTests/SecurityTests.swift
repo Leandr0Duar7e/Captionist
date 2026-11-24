@@ -76,10 +76,10 @@ final class FixedEngine: TranslationEngine, @unchecked Sendable {
 
 @Suite("SEC-05: runaway or hidden-text translations")
 struct SchedulerSafetyTests {
-    @Test("Commit output over 3x the input is replaced by the draft engine's")
+    @Test("Commit output over 3x the input is replaced by the fallback engine's")
     func ratio() async throws {
         let runaway = String(repeating: "blah ", count: 40)
-        let plan = try TranslationPlan(commit: FixedEngine("llm", runaway), draft: FixedEngine("fast", "Olá."))
+        let plan = try TranslationPlan(commit: FixedEngine("llm", runaway), fallback: FixedEngine("fast", "Olá."))
         let s = TranslationScheduler(plan: plan, source: .english, target: .portuguesePT)
         await s.start()
         await s.submit(clauses: clauses(["Hello."]))

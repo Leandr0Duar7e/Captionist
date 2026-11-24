@@ -25,6 +25,11 @@ targets:
         excludes: ["models.json"]   # reference copy; the bundle gets Generated/models.json (+ local pins)
       - path: Generated/models.json
         buildPhase: resources
+      - path: Legal
+        type: folder            # bundled as Contents/Resources/Legal (licences, notices, terms)
+        buildPhase: resources
+      - path: Legal/Credits.html
+        buildPhase: resources   # shown in the About panel
     dependencies:
       - package: LSSKit
         product: LSSCore
@@ -41,8 +46,8 @@ targets:
       properties:
         CFBundleName: LocalSoundSubtitles
         CFBundleDisplayName: LocalSoundSubtitles
-        CFBundleShortVersionString: "0.4.0"
-        CFBundleVersion: "5"
+        CFBundleShortVersionString: "0.5.0"
+        CFBundleVersion: "6"
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.utilities
         NSAudioCaptureUsageDescription: "LocalSoundSubtitles listens to the sound your Mac plays to show live subtitles. Audio is processed on this Mac only."

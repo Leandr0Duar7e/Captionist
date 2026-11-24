@@ -13,6 +13,10 @@ public final class SystemAudioCapture: AudioSource, @unchecked Sendable {
     public enum Event: Sendable, Equatable {
         case started(sampleRate: Double, channels: Int)
         case rebuilt(reason: String)
+        /// Head-start mode: the user or macOS (e.g. Bluetooth headphones connecting) picked another
+        /// default output. The capture does not rebuild itself; the owner re-routes through the delay
+        /// device and starts a new capture, so one device change gives one rebuild.
+        case defaultOutputChanged
         case silentWhilePlaying
         case recovered
         case backlogDropped(seconds: Double)
@@ -87,6 +91,9 @@ public final class SystemAudioCapture: AudioSource, @unchecked Sendable {
         pumpTask = Task.detached(priority: .high) { [weak self] in await self?.pump() }
         return stream
     }
+
+    /// The player paused: drop the delayed sound still waiting to be heard (v0.5 WP11).
+    public func cutDelayedSound() { delayLine.withLock { $0?.cut() } }
 
     public func stop() async {
         pumpTask?.cancel()
@@ -195,9 +202,15 @@ public final class SystemAudioCapture: AudioSource, @unchecked Sendable {
                 let samples = data.assumingMemoryBound(to: Float.self)
                 ring.write(samples, count: Int(buf.mDataByteSize) / MemoryLayout<Float>.size)
                 // Only with valid host times; the delay line is timed by them.
-                guard let line, inTime.pointee.mFlags.contains(.hostTimeValid),
-                    outTime.pointee.mFlags.contains(.hostTimeValid)
-                else { return }
+                guard let line else { return }
+                guard inTime.pointee.mFlags.contains(.hostTimeValid), outTime.pointee.mFlags.contains(.hostTimeValid)
+                else {
+                    if let ob = outList.first {
+                        line.noteUnplayable(
+                            frames: Int(ob.mDataByteSize) / MemoryLayout<Float>.size / Int(max(ob.mNumberChannels, 1)))
+                    }
+                    return
+                }
                 let ch = Int(max(buf.mNumberChannels, 1))
                 line.write(
                     samples, frames: Int(buf.mDataByteSize) / MemoryLayout<Float>.size / ch, channels: ch,
@@ -211,7 +224,8 @@ public final class SystemAudioCapture: AudioSource, @unchecked Sendable {
             }, "AudioDeviceCreateIOProcIDWithBlock")
         procID = proc
         try check(AudioDeviceStart(agg, proc), "AudioDeviceStart")
-        listenedDevice = output
+        // The aggregate runs on the real device's clock in head-start mode: follow that device's rate.
+        listenedDevice = realDevice ?? output
         log.info(
             "capture started: \(rate, privacy: .public) Hz, \(channels, privacy: .public) ch, output \(outputUID, privacy: .private), head start \(line != nil, privacy: .public)"
         )
@@ -297,7 +311,14 @@ public final class SystemAudioCapture: AudioSource, @unchecked Sendable {
     // MARK: - Listeners (default output change, sample-rate change → rebuild; CAP-02, CAP-07)
 
     private lazy var defaultDeviceListener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-        self?.rebuild(reason: "default output changed")
+        guard let self else { return }
+        // Head start: the owner re-routes and replaces this capture. Rebuilding here as well made two
+        // rebuilds race on every Bluetooth connect (user test 11-24).
+        if self.playback != nil {
+            self.onEvent(.defaultOutputChanged)
+        } else {
+            self.rebuild(reason: "default output changed")
+        }
     }
     private lazy var rateListener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
         self?.rebuild(reason: "sample rate changed")
@@ -317,7 +338,7 @@ public final class SystemAudioCapture: AudioSource, @unchecked Sendable {
     }
 
     private func installListeners() {
-        var a = address(kAudioHardwarePropertyDefaultSystemOutputDevice)
+        var a = address(kAudioHardwarePropertyDefaultOutputDevice)
         AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &a, control, defaultDeviceListener)
         var r = address(kAudioDevicePropertyNominalSampleRate)
         AudioObjectAddPropertyListenerBlock(listenedDevice, &r, control, rateListener)
@@ -328,7 +349,7 @@ public final class SystemAudioCapture: AudioSource, @unchecked Sendable {
     }
 
     private func removeListeners() {
-        var a = address(kAudioHardwarePropertyDefaultSystemOutputDevice)
+        var a = address(kAudioHardwarePropertyDefaultOutputDevice)
         AudioObjectRemovePropertyListenerBlock(
             AudioObjectID(kAudioObjectSystemObject), &a, control, defaultDeviceListener)
         if listenedDevice != kAudioObjectUnknown {
@@ -346,6 +367,7 @@ public final class SystemAudioCapture: AudioSource, @unchecked Sendable {
 
     private func pump() async {
         var watchdog = CaptureWatchdog(heardAudio: Self.heardAudio.withLock { $0 })
+        var playbackHealth = PlaybackHealth()
         var resampler: Resampler?
         var generation = -1
         let started = ContinuousClock.now
@@ -385,6 +407,13 @@ public final class SystemAudioCapture: AudioSource, @unchecked Sendable {
                 // Head start: follow the delay device's volume and mute (the volume keys act on it).
                 if let line = delayLine.withLock({ $0 }), let uid = playingToShared.withLock({ $0 }) {
                     line.setGain(OutputRouter.syncVolume(realUID: uid))
+                    let h = line.health
+                    if playbackHealth.tick(now: (now - started).seconds, read: h.read, missed: h.missed) {
+                        log.notice(
+                            "playback broken (read \(h.read, privacy: .public), missed \(h.missed, privacy: .public), offset \(h.offset, format: .fixed(precision: 2), privacy: .public) s)"
+                        )
+                        rebuild(reason: "playback broken")
+                    }
                 }
                 if now - lastPlayingCheck >= .seconds(1) {
                     playing = CoreAudioQuery.somethingIsPlaying(excluding: ownProcess)

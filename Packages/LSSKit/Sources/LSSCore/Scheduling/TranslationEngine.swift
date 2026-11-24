@@ -26,17 +26,15 @@ public enum TranslationPlanError: Error, Equatable {
 public struct TranslationPlan: Sendable {
     public var commit: any TranslationEngine
     /// Fallback on deadline, error or runaway output.
-    public var draft: (any TranslationEngine)?
+    public var fallback: (any TranslationEngine)?
 
-    public init(commit: any TranslationEngine, draft: (any TranslationEngine)? = nil) throws {
-        if let draft, draft.id != commit.id,
-            draft.hardware == .appleTranslation, commit.hardware == .appleTranslation
+    public init(commit: any TranslationEngine, fallback: (any TranslationEngine)? = nil) throws {
+        if let fallback, fallback.id != commit.id,
+            fallback.hardware == .appleTranslation, commit.hardware == .appleTranslation
         {
             throw TranslationPlanError.twoAppleModes
         }
         self.commit = commit
-        self.draft = (draft?.id == commit.id) ? nil : draft
+        self.fallback = (fallback?.id == commit.id) ? nil : fallback
     }
-
-    public var isSplit: Bool { draft != nil }
 }

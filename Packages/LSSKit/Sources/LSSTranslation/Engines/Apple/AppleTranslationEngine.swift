@@ -2,7 +2,8 @@ import Foundation
 import LSSCore
 import Translation
 
-/// Apple Translation in its system service (D-17). `.lowLatency` drafts, `.highFidelity` commits.
+/// Apple Translation in its system service (D-17): `.highFidelity` translates most pairs, `.lowLatency`
+/// is the PT→EN fallback (D-40).
 /// Its pt-PT `.lowLatency` output is Brazilian, and `.lowLatency` has no Swedish (ENGINES.md).
 public final class AppleTranslationEngine: TranslationEngine, @unchecked Sendable {
     public enum Mode: String, Sendable { case lowLatency, highFidelity }

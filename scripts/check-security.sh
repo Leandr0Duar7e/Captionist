@@ -121,4 +121,50 @@ if [ -n "$APP" ]; then
     || bad "SEC-10 a .driver is inside the app bundle"
 fi
 
+# SEC-11 (v0.5): the driver delay and the app's delay agree (5 s quality mode, research/20 WP1).
+drv="$(sed -n 's/.*kDevice_DelaySeconds[[:space:]]*=[[:space:]]*\([0-9.]*\).*/\1/p' Driver/LSSDelay/LSSDelay.c | head -1)"
+app="$(sed -n 's/.*static let delaySeconds = \([0-9.]*\).*/\1/p' Packages/LSSKit/Sources/LSSAudio/Output/OutputRouter.swift | head -1)"
+[ -n "$drv" ] && [ "$drv" = "$app" ] && ok "SEC-11 driver delay $drv s = HeadStart.delaySeconds" \
+  || bad "SEC-11 driver delay [$drv] != app delay [$app]"
+
+# SEC-12 (v0.5): pickled checkpoints (.nemo) are unpickled only in the network-less Docker export.
+unpickle="$(grep -rnE 'restore_from|torch\.load|pickle\.load|ASRModel\.from_pretrained' scripts \
+  | grep -vE '^scripts/nemotron/docker/|^scripts/check-security.sh:')"
+[ -z "$unpickle" ] && ok "SEC-12 .nemo/pickle loading only in scripts/nemotron/docker" || bad "SEC-12 pickle loading outside Docker:
+$unpickle"
+grep -q -- '--network none' scripts/convert-nemotron-unified.sh && grep -q -- '--cap-drop ALL' scripts/convert-nemotron-unified.sh \
+  && ok "SEC-12 export runs with --network none --cap-drop ALL" || bad "SEC-12 Docker export flags missing"
+grep -q 'check_config(' scripts/nemotron/convert_unified.py && grep -q 'extract_trusted(' scripts/nemotron/convert_unified.py \
+  && ok "SEC-12 host builds the model only from the pinned tar's config, allowlisted" || bad "SEC-12 config allowlist missing"
+
+# SEC-13 (v0.5): the video offer only offers: never key, no keyboard shortcut, accidental-click guard.
+offer="Packages/LSSKit/Sources/LSSUI/Offer/OfferPanel.swift"
+grep -q 'canBecomeKey: Bool { false }' "$offer" && ! grep -qE 'keyboardShortcut|keyEquivalent' "$offer" \
+  && grep -q 'OfferClickGuard.accepts' "$offer" && ok "SEC-13 offer panel: never key, no shortcuts, click guard" \
+  || bad "SEC-13 offer panel can be accepted by keyboard or without the click guard"
+grep -rqE 'kCGWindowName|kCGWindowOwnerName' "${APP_SOURCES[@]}" && bad "SEC-13 window titles/owner names read" \
+  || ok "SEC-13 no window titles read"
+
+# SEC-14 (v0.5): licences and notices for shipped models and code (Gemma Terms items a-d).
+for f in NOTICE.txt TERMS.txt GEMMA_TERMS_OF_USE.txt GEMMA_PROHIBITED_USE_POLICY.txt OpenMDW-1.1.txt Apache-2.0.txt MIT.txt THIRD_PARTY_CODE.txt Credits.html; do
+  [ -s "App/Legal/$f" ] || bad "SEC-14 App/Legal/$f missing"
+done
+grep -q 'Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms' App/Legal/NOTICE.txt \
+  && grep -q 'section 3.2' App/Legal/TERMS.txt && ok "SEC-14 Gemma notice sentence and use restrictions present" \
+  || bad "SEC-14 Gemma notice or restrictions missing"
+python3 -I scripts/gen-third-party.py --check >/dev/null && ok "SEC-14 THIRD_PARTY_CODE.txt covers Package.resolved" \
+  || bad "SEC-14 THIRD_PARTY_CODE.txt stale (python3 -I scripts/gen-third-party.py)"
+python3 -I - <<'PY' && ok "SEC-14 every shipped model has licence + chain in MANIFEST" || bad "SEC-14 MANIFEST licence/chain missing"
+import json, re, sys
+src = open("scripts/gen-models-json.py").read()
+block = src[src.index("APP_MODELS = {"):]
+ids = re.findall(r'"([a-z0-9.-]+-(?:lss|ggml|mlx))\??"', block[: block.index("\n}")])
+man = {m["id"]: m for m in json.load(open("bench/models/MANIFEST.json"))["models"]}
+sys.exit(0 if ids and all(man.get(i, {}).get("license") and man.get(i, {}).get("chain") for i in ids) else 1)
+PY
+if [ -n "$APP" ]; then
+  [ -s "$APP/Contents/Resources/Legal/TERMS.txt" ] && [ -s "$APP/Contents/Resources/Legal/NOTICE.txt" ] \
+    && ok "SEC-14 notices bundled in the app" || bad "SEC-14 Legal folder not in the app bundle"
+fi
+
 exit $fail

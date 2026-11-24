@@ -2,12 +2,12 @@ import CoreAudio
 import Foundation
 
 /// Head-start mode (D-34): the Mac's sound output goes to the "LocalSoundSubtitles Delay" virtual
-/// device, which reports a 1.5 s presentation latency so video players hold their picture back.
-/// The capture plays the sound to the real device 1.5 s later (`SystemAudioCapture`).
+/// device, which reports a 5 s presentation latency so video players hold their picture back.
+/// The capture plays the sound to the real device 5 s later (`SystemAudioCapture`).
 public enum HeadStart {
     /// Must match Driver/LSSDelay (kDevice_UID and kDevice_DelaySeconds).
     public static let delayDeviceUID = "LocalSoundSubtitlesDelay_UID"
-    public static let delaySeconds = 1.5
+    public static let delaySeconds = 5.0
 }
 
 /// Switches the default output to the delay device and back. The previous device is saved so it

@@ -16,6 +16,26 @@ public enum Language: String, CaseIterable, Codable, Sendable, Hashable {
         }
     }
 
+    /// Locale identifier (language + region), the one table engines use for language codes.
+    public var localeCode: String {
+        switch self {
+        case .english: "en-US"
+        case .portugueseBR: "pt-BR"
+        case .portuguesePT: "pt-PT"
+        case .swedish: "sv-SE"
+        }
+    }
+
+    /// Lenient parse for command-line tools: "en", "en-US", "pt-PT", "pt_br", "sv-SE"…
+    public init?(code: String) {
+        let c = code.replacingOccurrences(of: "_", with: "-").lowercased()
+        guard
+            let l = Language.allCases.first(where: { $0.rawValue.lowercased() == c || $0.localeCode.lowercased() == c })
+                ?? (c == "pt" ? .portuguesePT : Language.allCases.first(where: { $0.baseCode == c }))
+        else { return nil }
+        self = l
+    }
+
     /// English name, as the MLX prompt templates expect it.
     public var englishName: String {
         switch self {

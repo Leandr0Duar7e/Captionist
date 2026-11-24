@@ -1,6 +1,6 @@
 import Foundation
 
-/// A word from a speech engine with its audio time in seconds since capture start.
+/// A word from a speech engine with its audio time in seconds since the engine's last `reset()`.
 public struct TimedWord: Equatable, Sendable {
     public var text: String
     public var start: Double
@@ -13,21 +13,22 @@ public struct TimedWord: Equatable, Sendable {
     }
 }
 
-/// One update from a speech engine.
+/// One update from a speech engine (every engine is windowed, `WindowedSpeechEngine`).
 ///
-/// `stable` words never change once emitted (Nemotron output, Whisper words committed by
-/// LocalAgreement). `tentative` is the current guess after them and replaces the previous one.
+/// `words` are committed: they never change once emitted. `tentative` is the current guess after
+/// them (diagnostics only; nothing provisional is shown, D-31). `now` is the engine clock: seconds
+/// of audio received since the last `reset()`.
 public struct TranscriptUpdate: Equatable, Sendable {
-    public var newStable: [String]
+    public var words: [TimedWord]
     public var tentative: [String]
-    /// The engine or the VAD saw the end of an utterance; any open clause closes.
-    public var endOfUtterance: Bool
+    public var now: Double
 
-    public init(newStable: [String] = [], tentative: [String] = [], endOfUtterance: Bool = false) {
-        self.newStable = newStable
+    public init(words: [TimedWord] = [], tentative: [String] = [], now: Double = 0) {
+        self.words = words
         self.tentative = tentative
-        self.endOfUtterance = endOfUtterance
+        self.now = now
     }
 
-    public var isEmpty: Bool { newStable.isEmpty && tentative.isEmpty && !endOfUtterance }
+    public var newStable: [String] { words.map(\.text) }
+    public var isEmpty: Bool { words.isEmpty && tentative.isEmpty }
 }

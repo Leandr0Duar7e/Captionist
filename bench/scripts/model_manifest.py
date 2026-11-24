@@ -2,6 +2,7 @@
 """Build or verify bench/models/MANIFEST.json: provenance + SHA-256 for every model we keep.
 
   python3 -I scripts/model_manifest.py build    # hash files, check them against Hugging Face's LFS hashes
+  python3 -I scripts/model_manifest.py add id ...   # hash only these entries into MANIFEST.json
   python3 -I scripts/model_manifest.py verify [id ...]   # re-hash and compare with MANIFEST.json (exit 1 on mismatch)
   python3 -I scripts/model_manifest.py pin id ...   # pin validated local Core ML builds (models/local-pins.json)
 
@@ -31,6 +32,36 @@ ENTRIES = [
         "revision": "3564d61a42fc210ceaa55a22a96dd64478959c78",
     },
     {
+        "id": "kb-whisper-medium-coreml-encoder",
+        "license": "Apache-2.0",
+        "chain": "KBLab/kb-whisper-medium@0abe10b9 model.safetensors (sha256 f5d9eaec…) "
+        "→ our encoder module → Core ML fp16 (modified)",
+        "path": "models/whispercpp/kb-whisper-medium/ggml-model-encoder.mlmodelc",
+        "provenance": "self-converted",
+        "repo": "KBLab/kb-whisper-medium",
+        "revision": "0abe10b9d7f75d0902656e5c06c5c4d549604dc5",
+        "converter": "scripts/convert-kbwhisper-encoder.sh + scripts/whisper/convert_encoder.py "
+        "(safetensors only, no pickle; env bench/.venv-nemo from scripts/nemotron/requirements.lock); "
+        "parity cosine 0.9998 vs PyTorch (D-50)",
+    },
+    {
+        "id": "kb-whisper-medium-safetensors-source",
+        "path": "models/hf/kb-whisper-medium-src",
+        "files": ["model.safetensors", "config.json", "generation_config.json"],
+        "provenance": "official",
+        "repo": "KBLab/kb-whisper-medium",
+        "revision": "0abe10b9d7f75d0902656e5c06c5c4d549604dc5",
+        "note": "conversion source only (deleted after conversion; hashes kept here)",
+    },
+    {
+        "id": "kb-whisper-large-ggml",
+        "path": "models/whispercpp/kb-whisper-large",
+        "files": ["ggml-model-q5_0.bin"],
+        "provenance": "official",
+        "repo": "KBLab/kb-whisper-large",
+        "revision": "d5d5984b4d8f7c4847a8ea203f1976285fb28300",
+    },
+    {
         "id": "kb-whisper-small-coreml-encoder",
         "path": "models/whispercpp/kb-whisper-small/ggml-model-encoder.mlmodelc",
         "provenance": "self-converted",
@@ -40,6 +71,8 @@ ENTRIES = [
     },
     {
         "id": "kb-whisper-medium-ggml",
+        "license": "Apache-2.0",
+        "chain": "KBLab/kb-whisper-medium@0abe10b9 (official GGML, unmodified)",
         "path": "models/whispercpp/kb-whisper-medium",
         "files": ["ggml-model-q5_0.bin"],
         "provenance": "official",
@@ -56,6 +89,8 @@ ENTRIES = [
     },
     {
         "id": "milmmt-46-1b-8bit-mlx",
+        "license": "Gemma Terms of Use (Gemma 3 derivative)",
+        "chain": "google Gemma 3 → xiaomi-research/MiLMMT-46-1B-v1.0@4fc480b6 → mlx_lm 8-bit (modified)",
         "path": "models/mlx/MiLMMT-46-1B-8bit",
         "provenance": "self-converted",
         "repo": "xiaomi-research/MiLMMT-46-1B-v1.0",
@@ -95,7 +130,33 @@ ENTRIES = [
         "note": "conversion source only: .nemo holds a pickle; never loaded by the app (S2); open only sandboxed (S3)",
     },
     {
+        "id": "nemotron-unified-lss",
+        "license": "OpenMDW-1.1",
+        "chain": "nvidia/nemotron-labs-unified-asr-0.6b@023ce907 (.nemo sha256 1718cc1b…) "
+        "→ Docker safetensors export → Core ML",
+        "path": "models/coreml/nemounified-lss",
+        "provenance": "self-converted",
+        "repo": "nvidia/nemotron-labs-unified-asr-0.6b",
+        "revision": "023ce907267a09a308a5cb69239447cb3d0c1597",
+        "converter": "scripts/nemotron/docker/export_safetensors.py (.nemo unpickled only in Docker --network none, "
+        "safetensors out), config/tokenizer from the pinned tar on the host, then "
+        "scripts/nemotron/convert_unified.py (coremltools): offline 15 s encoder + per-feature norm + prompt kernel, "
+        "decoder, joint; validated token-identical to PyTorch (research/20 WP3)",
+    },
+    {
+        "id": "nemotron-unified-nemo-checkpoint",
+        "path": "models/hf/nemotron-labs-unified-asr-0.6b",
+        "files": ["nemotron-labs-unified-asr-0.6b.nemo", "LICENSE.md"],
+        "provenance": "official",
+        "repo": "nvidia/nemotron-labs-unified-asr-0.6b",
+        "revision": "023ce907267a09a308a5cb69239447cb3d0c1597",
+        "note": "conversion source only (OpenMDW-1.1): .nemo holds a pickle; never loaded by the app (S2); "
+        "opened only in Docker --network none (rule of 11-17)",
+    },
+    {
         "id": "silero-vad-v6.2.3-lss",
+        "license": "MIT",
+        "chain": "snakers4/silero-vad v6.2.3 → Core ML (modified)",
         "path": "models/coreml/silero-vad-v6.2.3-lss",
         "provenance": "self-converted",
         "repo": "pypi:silero-vad==6.2.3 (github snakers4/silero-vad v6.2.3)",
@@ -220,6 +281,30 @@ def build():
         f.write("\n")
 
 
+def add():
+    """Hash only the named entries and merge them into MANIFEST.json (no re-hash of everything)."""
+    with open(MANIFEST) as f:
+        man = json.load(f)
+    by_id = {e["id"]: e for e in ENTRIES}
+    for mid in sys.argv[2:]:
+        e = by_id[mid]
+        root, files = list_files(e)
+        hashes = {f: sha256(os.path.join(root, f) if os.path.isdir(root) else root) for f in files}
+        commit, status = upstream_check(e, files, hashes)
+        rec = {k: v for k, v in e.items() if k != "files"}
+        rec["revision"] = commit or e["revision"]
+        rec["upstream_check"] = status
+        rec["files"] = {
+            f: {"sha256": hashes[f], "size": os.path.getsize(os.path.join(root, f) if os.path.isdir(root) else root)}
+            for f in files
+        }
+        man["models"] = [m for m in man["models"] if m["id"] != mid] + [rec]
+        print(f"{mid:34} {e['provenance']:15} {len(files):3} files  {status}")
+    with open(MANIFEST, "w") as f:
+        json.dump(man, f, indent=1)
+        f.write("\n")
+
+
 def verify():
     with open(MANIFEST) as f:
         man = json.load(f)
@@ -257,7 +342,11 @@ def pin():
     by_id = {e["id"]: e for e in ENTRIES}
     for mid in sys.argv[2:]:
         e = by_id[mid]
-        if mid not in ("nemotron320-lss", "silero-vad-v6.2.3-lss", "kb-whisper-small-coreml-encoder"):
+        if mid not in (
+            "nemotron-unified-lss",
+            "silero-vad-v6.2.3-lss",
+            "kb-whisper-medium-coreml-encoder",
+        ):
             raise SystemExit(f"{mid}: only our own Core ML conversions can be pinned locally")
         root, files = list_files(e)
         if not os.path.isdir(root):
@@ -274,4 +363,4 @@ def pin():
 
 
 if __name__ == "__main__":
-    {"build": build, "verify": verify, "pin": pin}[sys.argv[1] if len(sys.argv) > 1 else "verify"]()
+    {"build": build, "add": add, "verify": verify, "pin": pin}[sys.argv[1] if len(sys.argv) > 1 else "verify"]()

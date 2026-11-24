@@ -17,6 +17,8 @@ public struct CaptureGate: Sendable, Equatable {
     }
 
     public var allowsCapture: Bool { userEnabled && reasons.isEmpty }
+    /// Locked, asleep or another user's session: no capture and no video offers.
+    public var systemBlocked: Bool { !reasons.isEmpty }
     /// Paused by the system (not by the user): resumes on its own.
     public var isSystemPaused: Bool { userEnabled && !reasons.isEmpty }
 

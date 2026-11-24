@@ -1,7 +1,7 @@
 // lss-diagnose: runs engines and the full pipeline on recorded files (TEST-PLAN L2/L3).
 //
 //   lss-diagnose asr --lang en|pt-BR|pt-PT|sv --file X.wav [--realtime] [--out report.json]
-//   lss-diagnose mt --src en --tgt pt-PT --engine appleLowLatency|appleHighFidelity|miLMMT|translateGemma
+//   lss-diagnose mt --src en --tgt pt-PT --engine appleLowLatency|appleHighFidelity|miLMMT
 //                   (--text "..." | --tasks tasks.jsonl --out out.jsonl)
 //   lss-diagnose pipeline --src en --tgt pt-PT|none --file X.wav [--out events.json]
 //   lss-diagnose vad --file X.wav
@@ -24,16 +24,7 @@ func arg(_ name: String) -> String? {
 
 func flag(_ name: String) -> Bool { CommandLine.arguments.contains("--\(name)") }
 
-func language(_ code: String?) -> Language? {
-    guard let code else { return nil }
-    switch code.lowercased() {
-    case "en", "en-us": return .english
-    case "pt", "pt-br", "ptbr": return .portugueseBR
-    case "pt-pt", "ptpt": return .portuguesePT
-    case "sv", "sv-se": return .swedish
-    default: return nil
-    }
-}
+func language(_ code: String?) -> Language? { code.flatMap(Language.init(code:)) }
 
 func stderr(_ s: String) { FileHandle.standardError.write(Data((s + "\n").utf8)) }
 
@@ -61,8 +52,74 @@ struct Report: Codable {
     var finalText: String
     var updates: [Update]
     var words: [String]
-    /// Nemotron, --trace-punct: [audio s, P(sentence end), P(comma)] per blank frame.
-    var punct: [[Double]]? = nil
+}
+
+/// `units --lang pt-PT --words X.words.json [--delay 5] [--lag 2.1] [--mt 0.8] [--qsim] [--out tasks.jsonl]`:
+/// cuts bench word timings ([word, start, end] per entry) with UnitCutter, fed online in commit order
+/// (each word committed at its end + lag), and prints qsim-style stats.
+func runUnits() throws {
+    guard let lang = language(arg("lang")), let file = arg("words") else {
+        stderr("usage: units --lang pt-PT --words X.words.json [--delay 5] [--lag 2.1] [--mt 0.8] [--qsim]")
+        exit(2)
+    }
+    let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: file))) as? [[Any]] ?? []
+    let words = raw.compactMap { r -> TimedWord? in
+        guard r.count == 3, let t = r[0] as? String, let s = (r[1] as? NSNumber)?.doubleValue,
+            let e = (r[2] as? NSNumber)?.doubleValue
+        else { return nil }
+        return TimedWord(t, start: s, end: e)
+    }
+    let cfg = UnitCutter.Config(
+        delay: Double(arg("delay") ?? "") ?? 5, asrLag: Double(arg("lag") ?? "") ?? 2.1,
+        mtBudget: Double(arg("mt") ?? "") ?? 0.8)
+    var cutter = UnitCutter(language: lang, config: cfg)
+    cutter.preferPhraseEnd = !flag("qsim")
+    var units: [UnitCutter.Unit] = []
+    // Online replay: a 20 ms clock; words are committed at end + lag.
+    var next = 0
+    var t = 0.0
+    let endT = (words.last?.end ?? 0) + cfg.asrLag + 1
+    while t < endT {
+        var batch: [TimedWord] = []
+        while next < words.count, words[next].end + cfg.asrLag <= t {
+            batch.append(words[next])
+            next += 1
+        }
+        if !batch.isEmpty { units += cutter.add(batch) }
+        units += cutter.tick(now: t)
+        t += 0.02
+    }
+    units += cutter.flush()
+    let whole = units.filter(\.whole).count
+    let late = units.filter { $0.end + cfg.asrLag + cfg.mtBudget > $0.start + cfg.delay + 1e-6 }.count
+    print(
+        "\(units.count) units, \(Int((100 * Double(whole) / Double(max(units.count, 1))).rounded()))% whole sentences, "
+            + String(format: "%.1f", Double(words.count) / Double(max(units.count, 1))) + " words/unit, \(late) late")
+    if let out = arg("out") {
+        let lines = units.map { u in
+            String(
+                data: try! JSONSerialization.data(withJSONObject: ["text": u.text, "start": u.start, "end": u.end]),
+                encoding: .utf8)!
+        }
+        try (lines.joined(separator: "\n") + "\n").write(toFile: out, atomically: true, encoding: .utf8)
+    }
+}
+
+/// Diagnostics only (never in the app): a Whisper model from bench/models (not hash-checked) via
+/// `--whisper-model PATH`, with optional `--window S` (seconds per decoded window).
+func experimentalWhisper(_ lang: Language) -> (any SpeechEngine)? {
+    guard let m = arg("whisper-model") else { return nil }
+    let url = URL(fileURLWithPath: m).standardizedFileURL.resolvingSymlinksInPath()
+    let root =
+        ModelRegistry.projectRoot.appendingPathComponent("bench/models").standardizedFileURL
+        .resolvingSymlinksInPath().path + "/"
+    guard url.path.hasPrefix(root) else {
+        stderr("--whisper-model must be under bench/models")
+        exit(2)
+    }
+    var config = EngineMatrix.speech(for: lang).stream
+    if let w = arg("window").flatMap(Double.init), (5...30).contains(w) { config.window = w }
+    return WindowedSpeechEngine(decoder: WhisperDecoder(modelPath: url, language: lang), config: config)
 }
 
 func runASR() async throws {
@@ -73,10 +130,22 @@ func runASR() async throws {
     let factory = try EngineFactory()
     try factory.registry.verify(EngineFactory.requiredModels(source: lang, target: nil))
     let t0 = ContinuousClock.now
-    let engine = try factory.speechEngine(for: lang)
+    let engine: any SpeechEngine
+    if let e = experimentalWhisper(lang) {
+        engine = e
+    } else if arg("engine") == "nemotron-unified" {
+        // Diagnostics only: Nemotron Unified for any language with a prompt slot (e.g. Swedish).
+        try factory.registry.verify([.nemotronUnified])
+        let config = EngineMatrix.speech(for: .english).stream
+        engine = WindowedSpeechEngine(
+            decoder: NemotronUnifiedDecoder(
+                modelDir: try factory.registry.nemotronUnified(), language: lang, windowSeconds: config.window),
+            config: config)
+    } else {
+        engine = try factory.speechEngine(for: lang)
+    }
     try await engine.load()
     try await engine.warmUp()
-    if flag("trace-punct"), let n = engine as? NemotronEngine { n.tracePunctuation = true }
     let loadSeconds = (ContinuousClock.now - t0).seconds
     let samples = try FileAudioSource.readMono16k(URL(fileURLWithPath: file))
     let realtime = flag("realtime")
@@ -85,6 +154,7 @@ func runASR() async throws {
     var tentative: [String] = []
     var updates: [Update] = []
     var feedMs: [Double] = []
+    var lags: [Double] = []  // --realtime: wall time at commit minus the word's end (s)
     let start = ContinuousClock.now
     var i = 0
     var k = 0
@@ -94,6 +164,13 @@ func runASR() async throws {
         let u = try await engine.feed(chunk)
         feedMs.append((ContinuousClock.now - f0).milliseconds)
         if !u.isEmpty {
+            // Commit lag = when the word is out minus when it ended. Realtime: wall clock. Otherwise
+            // (fast runs) estimated as audio fed so far + this call's decode time.
+            let now =
+                realtime
+                ? (ContinuousClock.now - start).seconds
+                : Double(i + chunk.count) / 16_000 + (feedMs.last ?? 0) / 1000
+            lags += u.words.map { now - $0.end }
             stable += u.newStable
             tentative = u.tentative
             let shown = (stable + tentative).joined(separator: " ")
@@ -123,14 +200,15 @@ func runASR() async throws {
     stderr(
         "busy feeds: n=\(busy.count) p50 \(String(format: "%.1f", percentile(busy, 0.5))) ms p90 \(String(format: "%.1f", percentile(busy, 0.9))) ms"
     )
-    if let n = engine as? NemotronEngine {
+    if let w = engine as? WindowedSpeechEngine {
+        let ms = await w.decodeMs
         stderr(
-            "nemotron encoder p50 \(String(format: "%.1f", percentile(n.encoderMs, 0.5))) ms p90 \(String(format: "%.1f", percentile(n.encoderMs, 0.9))) ms per 320 ms chunk"
+            "\(engine.id) decode p50 \(String(format: "%.0f", percentile(ms, 0.5))) ms p90 \(String(format: "%.0f", percentile(ms, 0.9))) ms per window"
         )
     }
-    if let w = engine as? WhisperEngine {
+    if !lags.isEmpty {
         stderr(
-            "whisper decode p50 \(String(format: "%.0f", percentile(w.decodeMs, 0.5))) ms p90 \(String(format: "%.0f", percentile(w.decodeMs, 0.9))) ms per window"
+            "commit lag (word out - word end): p50 \(String(format: "%.2f", percentile(lags, 0.5))) s p90 \(String(format: "%.2f", percentile(lags, 0.9))) s max \(String(format: "%.2f", lags.max() ?? 0)) s"
         )
     }
     print(finalText)
@@ -139,8 +217,7 @@ func runASR() async throws {
             engine: "lss-\(engine.id)", language: lang.rawValue, file: file,
             audioSeconds: Double(samples.count) / 16000,
             realtime: realtime, loadSeconds: loadSeconds, processSeconds: processSeconds, finalText: finalText,
-            updates: updates, words: [],
-            punct: (engine as? NemotronEngine)?.punctTrace.map { [$0.0, Double($0.1), Double($0.2)] })
+            updates: updates, words: [])
         try JSONEncoder().encode(report).write(to: URL(fileURLWithPath: out))
     }
 }
@@ -162,14 +239,13 @@ func runMT() async throws {
         let engineName = arg("engine"), let id = TranslationEngineID(rawValue: engineName)
     else {
         stderr(
-            "usage: mt --src en --tgt pt-PT --engine appleLowLatency|appleHighFidelity|miLMMT|translateGemma (--text T | --tasks F --out O)"
+            "usage: mt --src en --tgt pt-PT --engine appleLowLatency|appleHighFidelity|miLMMT (--text T | --tasks F --out O)"
         )
         exit(2)
     }
     let factory = try EngineFactory()
     switch id {
     case .miLMMT: try factory.registry.verify([.miLMMT])
-    case .translateGemma: try factory.registry.verify([.translateGemma])
     case .appleLowLatency, .appleHighFidelity: break
     }
     let engine = try factory.translationEngine(id)
@@ -240,7 +316,7 @@ func runPipeline() async throws {
     let tv = ContinuousClock.now
     try factory.registry.verify(EngineFactory.requiredModels(source: src, target: tgt))
     stderr("models verified in \(String(format: "%.2f", (ContinuousClock.now - tv).seconds)) s")
-    let speech = try factory.speechEngine(for: src)
+    let speech = try experimentalWhisper(src) ?? factory.speechEngine(for: src)
     let vad = try factory.vad()
     let t0 = ContinuousClock.now
     try await speech.load()
@@ -248,12 +324,8 @@ func runPipeline() async throws {
     try await vad.load()
     var plan: TranslationPlan?
     if case .translate(let target) = mode {
-        plan = try factory.translationPlan(from: src, to: target)
-        if let plan {
-            try await plan.commit.prepare(from: src, to: target)
-            try await plan.draft?.prepare(from: src, to: target)
-            stderr("plan: \(plan.commit.id), fallback \(plan.draft?.id ?? "-")")
-        }
+        plan = try await factory.preparedPlan(from: src, to: target)
+        if let plan { stderr("plan: \(plan.commit.id), fallback \(plan.fallback?.id ?? "-")") }
     }
     stderr("ready in \(String(format: "%.2f", (ContinuousClock.now - t0).seconds)) s; mode \(mode)")
 
@@ -274,7 +346,11 @@ func runPipeline() async throws {
             case .words(let w): log.add(PipelineLog(t: t, kind: "asr", text: w.joined(separator: " ")))
             case .translation(.committed(let c, let text)): log.add(PipelineLog(t: t, kind: "commit#\(c)", text: text))
             case .block(let i, let text): log.add(PipelineLog(t: t, kind: "block#\(i)", text: text))
+            case .unitTimes(let i, let s, let e, let whole):
+                // pipeline clock ≈ this log's clock (both start within ms of each other)
+                log.add(PipelineLog(t: t, kind: "unit#\(i)", text: "\(s) \(e) \(whole)"))
             case .error(let e): stderr("error: \(e)")
+            case .backlogDropped(let sec): stderr("backlog dropped \(String(format: "%.2f", sec)) s")
             case .audioEnded: done.continuation.yield()
             default: break
             }
@@ -288,13 +364,15 @@ func runPipeline() async throws {
     }
 }
 
-/// Block rule overrides for experiments: --block-soft N --block-max N --block-secs S --block-min N.
+/// The app's configuration with a simulated playback delay (file audio is "heard" --delay s after it
+/// is read; default 5, as the driver). Overrides: --delay S --lag S --mt S.
 func pipelineConfig(_ src: Language, _ mode: CaptionMode) -> PipelineCoordinator.Configuration {
     var c = PipelineCoordinator.Configuration(source: src, mode: mode)
-    if let v = arg("block-soft").flatMap(Int.init) { c.blocks.softFrom = v }
-    if let v = arg("block-max").flatMap(Int.init) { c.blocks.maxWords = v }
-    if let v = arg("block-secs").flatMap(Double.init) { c.blocks.maxSeconds = v }
-    if let v = arg("block-min").flatMap(Int.init) { c.blocks.minWords = v }
+    c.playbackDelay = arg("delay").flatMap(Double.init) ?? 5
+    if let v = arg("lag").flatMap(Double.init) { c.asrLag = v }
+    // --fast reads the file faster than real time on purpose: never drop audio for that.
+    if flag("fast") { c.maxBacklog = .infinity }
+    if let v = arg("mt").flatMap(Double.init) { c.mtBudget = v }
     return c
 }
 
@@ -309,11 +387,17 @@ let command = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : ""
 do {
     switch command {
     case "asr": try await runASR()
+    case "units": try runUnits()
+    case "playing":
+        // WP8 check: processes running audio output and how the offer rules classify them.
+        for (pid, b) in PlaybackMonitor.runningOutput(includeUnbundled: flag("all")) {
+            print(pid, b, PlaybackDetector.videoApp(b)?.name ?? "(no offer)")
+        }
     case "mt": try await runMT()
     case "vad": try await runVAD()
     case "pipeline": try await runPipeline()
     default:
-        stderr("commands: asr, mt, vad, pipeline")
+        stderr("commands: asr, units, mt, vad, pipeline")
         exit(2)
     }
 } catch {

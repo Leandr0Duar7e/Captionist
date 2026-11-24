@@ -43,20 +43,6 @@
    }
   },
   {
-   "id": "kb-whisper-medium-ggml",
-   "path": "models/whispercpp/kb-whisper-medium",
-   "provenance": "official",
-   "repo": "KBLab/kb-whisper-medium",
-   "revision": "0abe10b9d7f75d0902656e5c06c5c4d549604dc5",
-   "upstream_check": "1 LFS files match HF @ 0abe10b9d7f7",
-   "files": {
-    "ggml-model-q5_0.bin": {
-     "sha256": "7f8762e0ade9e0073674c0d5acae942a0b1ea98add9baa008ee89c94eaba43d0",
-     "size": 539212484
-    }
-   }
-  },
-  {
    "id": "whisper-turbo-ggml",
    "path": "models/whispercpp/whisper-turbo",
    "provenance": "maintainer",
@@ -67,45 +53,6 @@
     "ggml-large-v3-turbo-q8_0.bin": {
      "sha256": "317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1",
      "size": 874188075
-    }
-   }
-  },
-  {
-   "id": "milmmt-46-1b-8bit-mlx",
-   "path": "models/mlx/MiLMMT-46-1B-8bit",
-   "provenance": "self-converted",
-   "repo": "xiaomi-research/MiLMMT-46-1B-v1.0",
-   "revision": "4fc480b6c58dec29c159dcdf9fde0f6d5c354995",
-   "converter": "mlx_lm convert -q --q-bits 8",
-   "upstream_check": "self-converted: source pinned, outputs hashed locally",
-   "files": {
-    "chat_template.jinja": {
-     "sha256": "61fbedab465ef2a7f1b123fc7e4bc06a995bd09ac381579affeda60f02ebd940",
-     "size": 62
-    },
-    "config.json": {
-     "sha256": "84ca50669c124df4f1c46a5e178d6e9b3d7a6a5c1c10528f0cd464a6fef585c7",
-     "size": 2045
-    },
-    "generation_config.json": {
-     "sha256": "72e999861fcdc6c43485d04e12c47a78f4c6037db1234452e7226575662b72bb",
-     "size": 210
-    },
-    "model.safetensors": {
-     "sha256": "135a413a26f411142378cb78df25e1124a0f304a4a4237dd163df8bd072c8d46",
-     "size": 1062583917
-    },
-    "model.safetensors.index.json": {
-     "sha256": "4f4ddb84465ed4ba2d4e6a1a0ea76809d89c26df1a1029f7160b37a7322a9428",
-     "size": 50441
-    },
-    "tokenizer.json": {
-     "sha256": "48a9afc4c8abd25310cbc644959cff42b119dc95aaf8543279952300c5938bc4",
-     "size": 33384123
-    },
-    "tokenizer_config.json": {
-     "sha256": "993b38df66d1d575a2d3103678bb1e546e234ad9d20b784846b729f29e5064ce",
-     "size": 764
     }
    }
   },
@@ -353,41 +300,6 @@
    }
   },
   {
-   "id": "silero-vad-v6.2.3-lss",
-   "path": "models/coreml/silero-vad-v6.2.3-lss",
-   "provenance": "self-converted",
-   "repo": "pypi:silero-vad==6.2.3 (github snakers4/silero-vad v6.2.3)",
-   "revision": "5cd7945676eb32225748052e2e6a0580e4686a08",
-   "converter": "scripts/silero/convert.py; source silero_vad.jit sha256 e1122837f4154c511485fe0b9c64455f7b929c96fbb8d79fbdb336383ebd3720",
-   "upstream_check": "self-converted: source pinned, outputs hashed locally",
-   "files": {
-    "config.json": {
-     "sha256": "3a515d373eb833fe920913f00acec00d9b220e8c1c6c442d75e198aabf19ae5b",
-     "size": 1267
-    },
-    "silero_vad.mlmodelc/analytics/coremldata.bin": {
-     "sha256": "5147a963f59805901091685f9b28aefc19472db52f8111a3d469751ed6fafa58",
-     "size": 243
-    },
-    "silero_vad.mlmodelc/coremldata.bin": {
-     "sha256": "8bb1c5b1076eeb1d391a549c8b4fd5c5bd4af56b89568cbbe39126596c250e22",
-     "size": 1128
-    },
-    "silero_vad.mlmodelc/metadata.json": {
-     "sha256": "b185df9b810de7684d4e62ab57c28674022abbc65450a7e9a97c29bdc3ee26e9",
-     "size": 3266
-    },
-    "silero_vad.mlmodelc/model.mil": {
-     "sha256": "d44a2af0f92ded98aff436617ec1871f9b34ff3ed810e9a77406dee52573a2c8",
-     "size": 15776
-    },
-    "silero_vad.mlmodelc/weights/weight.bin": {
-     "sha256": "fa4683b52f759faab611637e44b7df9c39dda920173fa5218eb9fb7ae5a66b43",
-     "size": 1241600
-    }
-   }
-  },
-  {
    "id": "silero-vad-v6.2.3-lss-src",
    "path": "models/coreml/silero-vad-v6.2.3-lss-src",
    "provenance": "self-converted",
@@ -614,6 +526,274 @@
     "parakeet_vocab.json": {
      "sha256": "7ec60e05f1b24480736ec0eed40900f4626bce1fa9a60fd700ec7e2a59198735",
      "size": 151122
+    }
+   }
+  },
+  {
+   "id": "nemotron-unified-nemo-checkpoint",
+   "path": "models/hf/nemotron-labs-unified-asr-0.6b",
+   "provenance": "official",
+   "repo": "nvidia/nemotron-labs-unified-asr-0.6b",
+   "revision": "023ce907267a09a308a5cb69239447cb3d0c1597",
+   "note": "conversion source only (OpenMDW-1.1): .nemo holds a pickle; never loaded by the app (S2); opened only in Docker --network none (rule of 11-17)",
+   "upstream_check": "1 LFS files match HF @ 023ce907267a",
+   "files": {
+    "nemotron-labs-unified-asr-0.6b.nemo": {
+     "sha256": "1718cc1b44fb8597b2356328d706a8d89f31c389ca6f2256c2e3f743c0246936",
+     "size": 2507735040
+    },
+    "LICENSE.md": {
+     "sha256": "222d7f77ca2f2c26bf45156776b6d70207a9f963b3d9ff43e659684c1ddd4895",
+     "size": 2845
+    }
+   }
+  },
+  {
+   "id": "kb-whisper-large-ggml",
+   "path": "models/whispercpp/kb-whisper-large",
+   "provenance": "official",
+   "repo": "KBLab/kb-whisper-large",
+   "revision": "d5d5984b4d8f7c4847a8ea203f1976285fb28300",
+   "upstream_check": "1 LFS files match HF @ d5d5984b4d8f",
+   "files": {
+    "ggml-model-q5_0.bin": {
+     "sha256": "6d2863812d7410322bb7d8647a5c7260761300fa946714c9ed66d22bb30bcb19",
+     "size": 1081140203
+    }
+   }
+  },
+  {
+   "id": "kb-whisper-medium-ggml",
+   "license": "Apache-2.0",
+   "chain": "KBLab/kb-whisper-medium@0abe10b9 (official GGML, unmodified)",
+   "path": "models/whispercpp/kb-whisper-medium",
+   "provenance": "official",
+   "repo": "KBLab/kb-whisper-medium",
+   "revision": "0abe10b9d7f75d0902656e5c06c5c4d549604dc5",
+   "upstream_check": "1 LFS files match HF @ 0abe10b9d7f7",
+   "files": {
+    "ggml-model-q5_0.bin": {
+     "sha256": "7f8762e0ade9e0073674c0d5acae942a0b1ea98add9baa008ee89c94eaba43d0",
+     "size": 539212484
+    }
+   }
+  },
+  {
+   "id": "milmmt-46-1b-8bit-mlx",
+   "license": "Gemma Terms of Use (Gemma 3 derivative)",
+   "chain": "google Gemma 3 \u2192 xiaomi-research/MiLMMT-46-1B-v1.0@4fc480b6 \u2192 mlx_lm 8-bit (modified)",
+   "path": "models/mlx/MiLMMT-46-1B-8bit",
+   "provenance": "self-converted",
+   "repo": "xiaomi-research/MiLMMT-46-1B-v1.0",
+   "revision": "4fc480b6c58dec29c159dcdf9fde0f6d5c354995",
+   "converter": "mlx_lm convert -q --q-bits 8",
+   "upstream_check": "self-converted: source pinned, outputs hashed locally",
+   "files": {
+    "chat_template.jinja": {
+     "sha256": "61fbedab465ef2a7f1b123fc7e4bc06a995bd09ac381579affeda60f02ebd940",
+     "size": 62
+    },
+    "config.json": {
+     "sha256": "84ca50669c124df4f1c46a5e178d6e9b3d7a6a5c1c10528f0cd464a6fef585c7",
+     "size": 2045
+    },
+    "generation_config.json": {
+     "sha256": "72e999861fcdc6c43485d04e12c47a78f4c6037db1234452e7226575662b72bb",
+     "size": 210
+    },
+    "model.safetensors": {
+     "sha256": "135a413a26f411142378cb78df25e1124a0f304a4a4237dd163df8bd072c8d46",
+     "size": 1062583917
+    },
+    "model.safetensors.index.json": {
+     "sha256": "4f4ddb84465ed4ba2d4e6a1a0ea76809d89c26df1a1029f7160b37a7322a9428",
+     "size": 50441
+    },
+    "tokenizer.json": {
+     "sha256": "48a9afc4c8abd25310cbc644959cff42b119dc95aaf8543279952300c5938bc4",
+     "size": 33384123
+    },
+    "tokenizer_config.json": {
+     "sha256": "993b38df66d1d575a2d3103678bb1e546e234ad9d20b784846b729f29e5064ce",
+     "size": 764
+    }
+   }
+  },
+  {
+   "id": "silero-vad-v6.2.3-lss",
+   "license": "MIT",
+   "chain": "snakers4/silero-vad v6.2.3 \u2192 Core ML (modified)",
+   "path": "models/coreml/silero-vad-v6.2.3-lss",
+   "provenance": "self-converted",
+   "repo": "pypi:silero-vad==6.2.3 (github snakers4/silero-vad v6.2.3)",
+   "revision": "5cd7945676eb32225748052e2e6a0580e4686a08",
+   "converter": "scripts/silero/convert.py; source silero_vad.jit sha256 e1122837f4154c511485fe0b9c64455f7b929c96fbb8d79fbdb336383ebd3720",
+   "upstream_check": "self-converted: source pinned, outputs hashed locally",
+   "files": {
+    "config.json": {
+     "sha256": "3a515d373eb833fe920913f00acec00d9b220e8c1c6c442d75e198aabf19ae5b",
+     "size": 1267
+    },
+    "silero_vad.mlmodelc/analytics/coremldata.bin": {
+     "sha256": "5147a963f59805901091685f9b28aefc19472db52f8111a3d469751ed6fafa58",
+     "size": 243
+    },
+    "silero_vad.mlmodelc/coremldata.bin": {
+     "sha256": "8bb1c5b1076eeb1d391a549c8b4fd5c5bd4af56b89568cbbe39126596c250e22",
+     "size": 1128
+    },
+    "silero_vad.mlmodelc/metadata.json": {
+     "sha256": "b185df9b810de7684d4e62ab57c28674022abbc65450a7e9a97c29bdc3ee26e9",
+     "size": 3266
+    },
+    "silero_vad.mlmodelc/model.mil": {
+     "sha256": "d44a2af0f92ded98aff436617ec1871f9b34ff3ed810e9a77406dee52573a2c8",
+     "size": 15776
+    },
+    "silero_vad.mlmodelc/weights/weight.bin": {
+     "sha256": "fa4683b52f759faab611637e44b7df9c39dda920173fa5218eb9fb7ae5a66b43",
+     "size": 1241600
+    }
+   }
+  },
+  {
+   "id": "nemotron-unified-lss",
+   "license": "OpenMDW-1.1",
+   "chain": "nvidia/nemotron-labs-unified-asr-0.6b@023ce907 (.nemo sha256 1718cc1b\u2026) \u2192 Docker safetensors export \u2192 Core ML",
+   "path": "models/coreml/nemounified-lss",
+   "provenance": "self-converted",
+   "repo": "nvidia/nemotron-labs-unified-asr-0.6b",
+   "revision": "023ce907267a09a308a5cb69239447cb3d0c1597",
+   "converter": "scripts/nemotron/docker/export_safetensors.py (.nemo unpickled only in Docker --network none, safetensors out), config/tokenizer from the pinned tar on the host, then scripts/nemotron/convert_unified.py (coremltools): offline 15 s encoder + per-feature norm + prompt kernel, decoder, joint; validated token-identical to PyTorch (research/20 WP3)",
+   "upstream_check": "self-converted: source pinned, outputs hashed locally",
+   "files": {
+    "config.json": {
+     "sha256": "fad72ac7d48e3bdad486560a6cf0c508885ea795e8d0c4593e5a0b9ab83a3779",
+     "size": 591
+    },
+    "decoder.mlmodelc/analytics/coremldata.bin": {
+     "sha256": "a4a7c966635695d089a8060efacb39eccd15bbab80d6655bc9bc66e5eb0a65ce",
+     "size": 243
+    },
+    "decoder.mlmodelc/coremldata.bin": {
+     "sha256": "4108e68ea77c4e8d0d394a68b0c31aeb2928dbf3c7be81960c5d6919e0dc9e48",
+     "size": 462
+    },
+    "decoder.mlmodelc/metadata.json": {
+     "sha256": "f43149dafce56f3dd30d0ffa259a1c1c4b750773857ca8becb39844ae26f07fe",
+     "size": 2943
+    },
+    "decoder.mlmodelc/model.mil": {
+     "sha256": "f09ce671710024b2794062dbf3655c3b468a767711d369ed5d0cc6ea2fd1bf5c",
+     "size": 9893
+    },
+    "decoder.mlmodelc/weights/weight.bin": {
+     "sha256": "ba1e400896aa4ba2e6fa989322401c38948a0c82cbc94d54bc7d2324d4a1acab",
+     "size": 18360832
+    },
+    "encoder.mlmodelc/analytics/coremldata.bin": {
+     "sha256": "61ae7ae20e335067f6cee09eb158b3c7b31193a3ec2ad84851e966a36d5bd391",
+     "size": 243
+    },
+    "encoder.mlmodelc/coremldata.bin": {
+     "sha256": "6b743838badd9613245ac65a2def470e9b1064c4b2f7fa93bf2ada38ae24c7d4",
+     "size": 666
+    },
+    "encoder.mlmodelc/metadata.json": {
+     "sha256": "c7936151c1ca5929d8b9a96b52c4fc3d3292c3104275a8b07e79fc39cc7589de",
+     "size": 3352
+    },
+    "encoder.mlmodelc/model.mil": {
+     "sha256": "d6c7d396647ff64375d18bde9d7645eb9702c70de5d8ecbd52c48c3492efaa9f",
+     "size": 874822
+    },
+    "encoder.mlmodelc/weights/weight.bin": {
+     "sha256": "74d69cb2b657d9e44e25ea7e96d0a5551740ed460453b9fd6414f21a5b728b11",
+     "size": 1195631488
+    },
+    "joint.mlmodelc/analytics/coremldata.bin": {
+     "sha256": "946a5b440372215c845fa40ae66350b21e0424c120d641e1b1f995face55987c",
+     "size": 243
+    },
+    "joint.mlmodelc/coremldata.bin": {
+     "sha256": "cc4210f8cca4e7f72ed3b3c63f9501a54ed5050dec15c326dd3e876abc6524f6",
+     "size": 413
+    },
+    "joint.mlmodelc/metadata.json": {
+     "sha256": "d5b7f844705f0c01c82a41ea19d67ffa4d69057333e5739f469b42123b17e175",
+     "size": 2025
+    },
+    "joint.mlmodelc/model.mil": {
+     "sha256": "300f5d996083bb59114066aaca96b64090908ea3e81eb09eacfce655f6d51eb1",
+     "size": 3872
+    },
+    "joint.mlmodelc/weights/weight.bin": {
+     "sha256": "2b69d8d77dbd0b57f949a2ca705ff49c179a65c241241a98bb16fa5a4e6e6acc",
+     "size": 7384000
+    },
+    "languages.json": {
+     "sha256": "8ede6854a2e4980f65b71123ff689bb7219284c59705e1d1df9531789823aaf7",
+     "size": 1974
+    },
+    "vocab.json": {
+     "sha256": "178e4c0f1aad94fd2aaeb260153cc951efbbb68c5bc75be7ba284e849ea3a2dc",
+     "size": 75679
+    }
+   }
+  },
+  {
+   "id": "kb-whisper-medium-safetensors-source",
+   "path": "models/hf/kb-whisper-medium-src",
+   "provenance": "official",
+   "repo": "KBLab/kb-whisper-medium",
+   "revision": "0abe10b9d7f75d0902656e5c06c5c4d549604dc5",
+   "note": "conversion source only (deleted after conversion; hashes kept here)",
+   "upstream_check": "1 LFS files match HF @ 0abe10b9d7f7",
+   "files": {
+    "model.safetensors": {
+     "sha256": "f5d9eaecc00a1ca51b8f5e5f3da6270b4d234b5d3c94e1015316059a644d0320",
+     "size": 1634047376
+    },
+    "config.json": {
+     "sha256": "11dcf5ae76605d0870db8e1cbb5edcb2d150d61adec08160800bdd17240572c4",
+     "size": 3592
+    },
+    "generation_config.json": {
+     "sha256": "b6c99c4eb9645b4229d6d7ec6d662babdf16aafa6acee286897111077cd26bd8",
+     "size": 3700
+    }
+   }
+  },
+  {
+   "id": "kb-whisper-medium-coreml-encoder",
+   "license": "Apache-2.0",
+   "chain": "KBLab/kb-whisper-medium@0abe10b9 model.safetensors (sha256 f5d9eaec\u2026) \u2192 our encoder module \u2192 Core ML fp16 (modified)",
+   "path": "models/whispercpp/kb-whisper-medium/ggml-model-encoder.mlmodelc",
+   "provenance": "self-converted",
+   "repo": "KBLab/kb-whisper-medium",
+   "revision": "0abe10b9d7f75d0902656e5c06c5c4d549604dc5",
+   "converter": "scripts/convert-kbwhisper-encoder.sh + scripts/whisper/convert_encoder.py (safetensors only, no pickle; env bench/.venv-nemo from scripts/nemotron/requirements.lock); parity cosine 0.9998 vs PyTorch (D-50)",
+   "upstream_check": "self-converted: source pinned, outputs hashed locally",
+   "files": {
+    "analytics/coremldata.bin": {
+     "sha256": "b8942278e3bd3a46d552810cb44aee2f79cddccdf0492b21deaf28dc330c632a",
+     "size": 243
+    },
+    "coremldata.bin": {
+     "sha256": "b95930aea1e101db8b61cde5f398c8eebc4a446781da976febb08e507f3198f7",
+     "size": 563
+    },
+    "metadata.json": {
+     "sha256": "6ff3df419dabd0e439f5b59e25ab5305ce62f04e224cb8a7b6258de9ecd30750",
+     "size": 2036
+    },
+    "model.mil": {
+     "sha256": "a1beaa36c023f8b60fb5d27be663bb701535ed304af44d5fc7c485113231db8b",
+     "size": 253776
+    },
+    "weights/weight.bin": {
+     "sha256": "dfdbdef46e8e82ce77c871b0a1ab5ca198e8a20017cfccbac0f4f33069098078",
+     "size": 614458432
     }
    }
   }

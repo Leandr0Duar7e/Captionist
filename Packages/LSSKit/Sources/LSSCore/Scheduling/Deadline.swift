@@ -1,20 +1,30 @@
 import Foundation
 
-/// Runs `operation` and returns its result, or nil once `deadline` passes.
+/// How an operation run against a deadline ended.
+public enum DeadlineOutcome<T: Sendable>: Sendable {
+    case value(T)
+    case failed(String)
+    case timedOut
+}
+
+/// Runs `operation`; reports its value, its error, or that `deadline` passed first.
 /// Unlike a task group, it does not wait for an operation that ignores cancellation (MT-06).
 public func withDeadline<T: Sendable>(
     _ deadline: Duration, _ operation: @escaping @Sendable () async throws -> T
-) async -> T? {
-    let once = ResumeOnce<T?>()
-    return await withCheckedContinuation { (cont: CheckedContinuation<T?, Never>) in
+) async -> DeadlineOutcome<T> {
+    let once = ResumeOnce<DeadlineOutcome<T>>()
+    return await withCheckedContinuation { (cont: CheckedContinuation<DeadlineOutcome<T>, Never>) in
         once.set(cont)
         let work = Task {
-            let value = try? await operation()
-            once.resume(value)
+            do {
+                once.resume(.value(try await operation()))
+            } catch {
+                once.resume(.failed(String(describing: error)))
+            }
         }
         Task {
             try? await Task.sleep(for: deadline)
-            if once.resume(nil) { work.cancel() }
+            if once.resume(.timedOut) { work.cancel() }
         }
     }
 }

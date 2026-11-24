@@ -21,17 +21,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MANIFEST = os.path.join(ROOT, "bench", "models", "MANIFEST.json")
 OUT = os.path.join(ROOT, "App", "LocalSoundSubtitles", "models.json")
 LOCAL_PINS = os.path.join(ROOT, "bench", "models", "local-pins.json")
-PINNABLE = ("nemotron320-lss", "silero-vad-v6.2.3-lss", "kb-whisper-small-coreml-encoder")
+PINNABLE = ("nemotron-unified-lss", "silero-vad-v6.2.3-lss", "kb-whisper-medium-coreml-encoder")
 ALLOWED_PROVENANCE = ("official", "self-converted")
 
 # App model id -> MANIFEST ids merged into it (entries that share one folder are merged).
 APP_MODELS = {
-    "nemotron320": ["nemotron320-lss"],
+    "nemotron-unified": ["nemotron-unified-lss"],
     "silero-vad": ["silero-vad-v6.2.3-lss"],
-    # the Core ML encoder is optional: setup doesn't build it; whisper.cpp falls back to Metal without it
-    "kb-whisper-small": ["kb-whisper-small-ggml", "kb-whisper-small-coreml-encoder?"],
+    # D-50: the Core ML encoder is required; whisper.cpp loads any encoder folder next to the GGML (S1)
+    "kb-whisper-medium": ["kb-whisper-medium-ggml", "kb-whisper-medium-coreml-encoder"],
     "milmmt-46-1b": ["milmmt-46-1b-8bit-mlx"],
-    "translategemma-4b": ["translategemma-4b-4bit-mlx"],
 }
 
 
@@ -86,7 +85,7 @@ def self_test():
     bad = {
         "models": [
             {
-                "id": "nemotron320-lss",
+                "id": "nemotron-unified-lss",
                 "path": "models/x",
                 "provenance": "dev-only",
                 "repo": "r",

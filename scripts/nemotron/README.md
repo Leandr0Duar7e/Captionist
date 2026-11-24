@@ -1,85 +1,33 @@
-# Nemotron 3.5 ASR streaming → Core ML (320 ms)
+# Nemotron Unified ASR → Core ML (v0.5)
 
-`scripts/convert-nemotron.sh` rebuilds `bench/models/coreml/nemotron320-lss/` from the official
-`nvidia/nemotron-3.5-asr-streaming-0.6b` checkpoint (DECISIONS D-03: no third-party weights).
-The I/O contract matches the aufklarer export that `bench/swift/AsrBench/.../Nemo320.swift` consumes,
-so either folder can be loaded.
+`scripts/convert-nemotron-unified.sh` rebuilds `bench/models/coreml/nemounified-lss/` from the official
+`nvidia/nemotron-labs-unified-asr-0.6b` checkpoint (OpenMDW-1.1; DECISIONS D-03, D-38).
 
 ```
-scripts/convert-nemotron.sh              # venv + download + convert + compile + sha256 manifest
-scripts/convert-nemotron.sh --validate   # + PyTorch / reference comparison (validate.py)
+scripts/convert-nemotron-unified.sh                   # venv + download + Docker export + convert + validate + compile
+scripts/convert-nemotron-unified.sh --skip-download   # reuse the pinned .nemo
 ```
 
-Files: `common.py` (load + the three torch wrappers = the I/O contract), `convert.py` (trace,
-`ct.convert`, palettize, sidecar json), `validate.py` (numerical + transcript checks).
+## Steps and trust boundaries
 
-## Pinned versions
+1. **Download** the `.nemo` at revision `023ce907…` and check its sha256 `1718cc1b…` (= NVIDIA's LFS hash).
+2. **Export, in Docker only.** The `.nemo` holds a pickle. `docker/export_safetensors.py` unpickles it inside `lss-nemo-export` (pinned base image, hash-locked deps, NeMo at a git commit, non-root), run with `--network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 512 --memory 12g`, the `.nemo` mounted read-only. It writes `model.safetensors` only.
+3. **Convert, on the host** (`convert_unified.py`, inside `bench/scripts/sandboxed.sh`):
+   - `model_config.yaml` and the tokenizer files are read straight from the pinned `.nemo` tar (named members, `filter="data"`; never `model_weights.ckpt`), never from container output;
+   - every `_target_` / `cls` / `target` in the config must be in a 6-class allowlist; `_args_`, `_partial_`, `_call_` and `${…}` are refused;
+   - the model is built from that config and the safetensors are loaded with a strict key check;
+   - encoder (15 s window, 1501 mel frames → 188 encoder frames; per-feature normalization over the valid frames in-graph; prompt kernel), decoder and joint are traced and converted to fp16 ML programs.
+4. **Validate:** greedy RNN-T on a 15 s window in PyTorch and Core ML. The script exits 1 unless the transcripts are identical (measured: 133/133 tokens).
+5. **Compile** with `xcrun coremlc`. The folder gets `config.json`, `languages.json` (prompt slots) and `vocab.json`. `tokenizer.model` is not shipped (the app reads `vocab.json` only).
 
-| what | version |
-|---|---|
-| HF repo | `nvidia/nemotron-3.5-asr-streaming-0.6b` @ `ea30d66debe3740a08b573244286791d423d6b3e` |
-| `.nemo` sha256 | `210214ed94039bf6bfbb9a047c7fa289628db75b103e2bf6381fa78285436a74` |
-| Python | 3.11.14 (uv-managed), venv `bench/.venv-nemo` |
-| NeMo | git `d6b28a9d1e05fba0ae4e8bd3f1a0bbc6df2051a8` (reports `3.1.0+d6b28a9d1e`) |
-| torch / torchaudio | 2.7.0 (newest version coremltools 9.0 is tested with) |
-| coremltools | 9.0 |
-| compiler | `xcrun coremlc` (Xcode 27.1) |
+The conversion venv (`bench/.venv-nemo`) is created from `requirements.lock` (hash-pinned) plus NeMo at `d6b28a9d` (`--no-deps`). On the host NeMo only builds the model from the trusted config.
 
-## What the export does
+## I/O contract
 
-- Encoder = one cache-aware step of `encoder.forward_internal` + `streaming_post_process(keep_all_outputs=False)`
-  + the language `prompt_kernel` (Linear 1152→2048, ReLU, Linear→1024) applied to
-  `cat([encoded, language_mask])`, exactly as `PromptStreamingMixin._apply_prompt_to_encoded`.
-  The 9-frame mel `pre_cache` is concatenated in-graph (`[1,128,9] + [1,128,32]` → 41 frames;
-  `new_pre_cache` = last 9). Caches keep NeMo's internal layer-first layout `[24,1,56,1024]`, `[24,1,1024,8]`.
-- Decoder = `RNNTDecoder.predict(token, [h, c], add_sos=False)` (embedding + 2-layer LSTM 640).
-- Joint = `enc` + `pred` projections, ReLU, Linear→13088, **log-softmax** (NeMo's CPU inference path;
-  argmax is unchanged).
-- `ct.convert` → mlprogram, `minimum_deployment_target=macOS15` (MIL `main<ios18>`), FP16 compute.
-  Encoder inputs fp32 / outputs fp16; decoder + joint I/O fp16; lengths int32 (same as the reference).
-- Encoder weights palettized: 8-bit k-means LUT, per-tensor, `weight_threshold=2048`
-  (→ `constexpr_lut_to_dense`, 296 tensors, same count as the reference).
-- Sidecars from the checkpoint: `languages.json` (`model_defaults.prompt_dictionary`, `auto`=101),
-  `vocab.json` (SentencePiece `id_to_piece`, 13087 pieces; blank = 13087), `tokenizer.model` (from the
-  `.nemo` tar), `config.json` (preprocessor/encoder/streaming geometry + a `source` block with repo/revision).
+| Model | Inputs | Outputs |
+|---|---|---|
+| encoder | `mel` [1,128,1501] f32 (raw log-mel, NeMo featurizer, not normalized), `mel_length` [1] i32, `language_mask` [1,128] f32 (one-hot prompt slot) | `encoded_output` [1,188,1024] f16, `encoded_length` [1] i32 |
+| decoder | `token` [1,1] i32, `h`, `c` [2,1,640] f16 | `decoder_output`, `h_out`, `c_out` |
+| joint | `encoder_output` [1,1,1024] f16, `decoder_output` [1,1,640] f16 | `logits` (log-softmax, blank = 4095) |
 
-## Gotchas
-
-- NeMo 3.0.0 can't restore this `EncDecRNNTBPEModelWithPrompt` checkpoint; NeMo main pinned by sha can.
-- Set the attention context with `encoder.set_default_att_context_size([56,3])` **and then**
-  `setup_streaming_params()`. `setup_streaming_params` alone does not change the mask the layers use
-  (the mobius recipe documents the same trap). `convert.py` asserts `chunk_size[1]=32`,
-  `pre_encode_cache_size[1]=9`, `valid_out_len=4`, `drop_extra_pre_encoded=2`.
-- Call `forward_internal` directly (not `forward`, which has NeMo's `@typecheck`) for tracing.
-- The checkpoint's default first att context is already `[56,3]`, but the model was trained multi-context
-  (`[56,0] [56,3] [56,6] [56,13]`); other chunk sizes can be exported by changing `ATT_CONTEXT`/`MEL_FRAMES`.
-- `uv venv --python 3.11` picked a pyenv 3.11 whose `_ssl` was linked against a mismatching
-  `/usr/local/lib/libcrypto.3.dylib` (`Symbol not found: _X509_STORE_get1_objects`): huggingface_hub
-  failed inside NeMo. The script uses `--managed-python`.
-- Encoder palettization (~600 tensors scanned, k-means 256 clusters) takes most of the ~10 min run.
-- coremltools 9 lowers the conformer's pointwise (k=1) `Conv1d`s to `linear` (48 fewer `conv`/`transpose`,
-  48 more `linear` than the coremltools-8.3 reference). The decoder's embedding gets a negative-index guard
-  (`greater_equal`/`add`/`select`). Both are harmless.
-
-## Validation (en_us_concat10.wav, 94 s, 295 chunks, en-US, Core ML on CPU+ANE)
-
-All three paths get the same full-utterance NeMo mel sliced into 32-frame chunks, zero initial state, and
-keep their own streaming state (the Swift contract). Greedy RNN-T, max 10 symbols/frame.
-
-| | encoder cos vs torch (mean / min / chunk 0) | max-abs (median / max) | WER vs FLEURS refs | WER vs torch transcript |
-|---|---|---|---|---|
-| PyTorch fp32 (our wrapper) | — | — | 13.5 % | — |
-| **ours** (`nemotron320-lss`) | 0.9784 / 0.689 / 0.99976 | 0.080 / ~6 | **12.5 %** | 2.5 % |
-| reference (aufklarer) | 0.9782 / 0.688 / 0.99976 | 0.081 / ~6 | 12.5 % | 2.5 % |
-| NeMo `transcribe()` offline | | | 17.0 %* | |
-
-- ours vs reference encoder: cos mean 0.99994 (min 0.994), max-abs median 0.0023; greedy transcripts
-  identical (Python and Swift `asrbench nemo320 --mel stream`). Encoder p50 ≈ 12.5 ms both (M3 Pro).
-- `decoder.mlmodelc/weights/weight.bin` and `joint.mlmodelc/weights/weight.bin` are byte-identical to the
-  reference's (same official fp16 weights).
-- Not bit-reproducible: the k-means palettization (parallel workers) gives a slightly different encoder
-  `weight.bin` on every run, so `nemotron320-lss.sha256` pins *this* build; reruns should match the
-  numbers above, not the hashes. Everything else (model.mil, decoder, joint, json) is deterministic.
-- Full `scripts/convert-nemotron.sh --validate` from an empty venv: ~11 min.
-- The drift vs fp32 is the fp16/INT8 cache recurrence; the reference export shows the same numbers.
-- *The offline transcript keeps `<en-US>` tags, which the simple normaliser counts as words.
+The Swift side is `Packages/LSSKit/Sources/LSSSpeech/Engines/Nemotron/NemotronUnifiedEngine.swift`.

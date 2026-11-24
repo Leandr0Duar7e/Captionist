@@ -1,0 +1,20 @@
+LocalSoundSubtitles: terms of use
+
+1. What the app does
+LocalSoundSubtitles shows subtitles and translations for the sound your Mac plays. All speech
+recognition and translation run on your Mac; no audio or text leaves it. While captions are on, all
+Mac sound plays 5 seconds later so the subtitles can be on time.
+
+2. Use restrictions (required by the Gemma Terms of Use)
+The translation model MiLMMT-46-1B is a Gemma model derivative. By using LocalSoundSubtitles you
+agree not to use it, or the translations it produces, for any use restricted by the Gemma Terms of
+Use, section 3.2, including any use described in the Gemma Prohibited Use Policy. Copies of both
+documents are included with the app (GEMMA_TERMS_OF_USE.txt, GEMMA_PROHIBITED_USE_POLICY.txt).
+Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms.
+
+3. No warranty
+Subtitles and translations are machine-generated and can be wrong. The app is provided "as is",
+without warranty of any kind.
+
+4. Third-party notices
+See NOTICE.txt and THIRD_PARTY_CODE.txt.
