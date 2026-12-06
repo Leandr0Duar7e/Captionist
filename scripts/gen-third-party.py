@@ -23,7 +23,7 @@ if "--check" in sys.argv:
     print("missing: " + ", ".join(missing) if missing else "ok")
     sys.exit(1 if missing else 0)
 checkouts = os.path.join(ROOT, "Packages", "LSSKit", ".build", "checkouts")
-parts = ["Third-party code in LocalSoundSubtitles. Each component's licence follows, verbatim.\n"]
+parts = ["Third-party code in Captionist. Each component's licence follows, verbatim.\n"]
 for ident, (url, ver) in sorted(pins.items()):
     files = [
         f

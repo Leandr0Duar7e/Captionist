@@ -4,6 +4,19 @@
 !/.gitignore
 !/.gitmodules
 !/README.md
+!/LICENSE
+!/BENCHMARKS.md
+# Reviewed docs (public); research/ and raw results stay local
+!/docs/
+/docs/*
+!/docs/ARCHITECTURE.md
+!/docs/DECISIONS.md
+!/docs/ENGINES.md
+!/docs/SECURITY.md
+!/docs/TEST-PLAN.md
+!/docs/images/
+/docs/images/*
+!/docs/images/panel.png
 !/.xcode-version
 !/Brewfile
 !/.swift-format

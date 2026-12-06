@@ -6,4 +6,4 @@ DEVELOPMENT_TEAM = YOURTEAMID
 LSS_BUNDLE_PREFIX = com.example
 // Absolute path of bench/models with a trailing slash. The sandboxed app may read only this folder
 // (read-only exception, S5); it is also the models root the app uses (Info.plist LSSModelsDir).
-LSS_MODELS_DIR = /Users/you/path/to/LocalSoundSubtitles/bench/models/
+LSS_MODELS_DIR = /Users/you/path/to/Captionist/bench/models/

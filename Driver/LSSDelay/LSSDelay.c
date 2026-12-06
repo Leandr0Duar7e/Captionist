@@ -1,5 +1,5 @@
 /*
-LocalSoundSubtitles Delay: virtual output device for "head start" mode (D-34, research/18).
+Captionist Delay: virtual output device for "head start" mode (D-34, research/18).
 
 Based on Apple's "NullAudio" sample ("Creating an Audio Server Driver Plug-in", Copyright © 2024
 Apple Inc., MIT, see LICENSE-Apple.txt; source zip sha256 in Driver/LSSDelay/README.md).
@@ -436,7 +436,7 @@ static OSStatus	NullAudio_Initialize(AudioServerPlugInDriverRef inDriver, AudioS
 	//	set the box name directly as a last resort
 	if(gBox_Name == NULL)
 	{
-		gBox_Name = CFSTR("LocalSoundSubtitles Delay Box");
+		gBox_Name = CFSTR("Captionist Delay Box");
 	}
 	
 	//	calculate the host ticks per frame
@@ -1560,7 +1560,7 @@ static OSStatus	NullAudio_GetBoxPropertyData(AudioServerPlugInDriverRef inDriver
 		case kAudioObjectPropertyModelName:
 			//	This is the human readable name of the maker of the box.
 			FailWithAction(inDataSize < sizeof(CFStringRef), theAnswer = kAudioHardwareBadPropertySizeError, Done, "NullAudio_GetBoxPropertyData: not enough space for the return value of kAudioObjectPropertyManufacturer for the box");
-			*((CFStringRef*)outData) = CFSTR("LocalSoundSubtitles Delay");	// LSS:
+			*((CFStringRef*)outData) = CFSTR("Captionist Delay");	// LSS:
 			*outDataSize = sizeof(CFStringRef);
 			break;
 			
@@ -2118,14 +2118,14 @@ static OSStatus	NullAudio_GetDevicePropertyData(AudioServerPlugInDriverRef inDri
 		case kAudioObjectPropertyName:
 			//	This is the human readable name of the device.
 			FailWithAction(inDataSize < sizeof(CFStringRef), theAnswer = kAudioHardwareBadPropertySizeError, Done, "NullAudio_GetDevicePropertyData: not enough space for the return value of kAudioObjectPropertyName for the device");
-			*((CFStringRef*)outData) = CFSTR("LocalSoundSubtitles Delay");	// LSS:
+			*((CFStringRef*)outData) = CFSTR("Captionist Delay");	// LSS:
 			*outDataSize = sizeof(CFStringRef);
 			break;
 			
 		case kAudioObjectPropertyManufacturer:
 			//	This is the human readable name of the maker of the plug-in.
 			FailWithAction(inDataSize < sizeof(CFStringRef), theAnswer = kAudioHardwareBadPropertySizeError, Done, "NullAudio_GetDevicePropertyData: not enough space for the return value of kAudioObjectPropertyManufacturer for the device");
-			*((CFStringRef*)outData) = CFSTR("LocalSoundSubtitles");	// LSS:
+			*((CFStringRef*)outData) = CFSTR("Captionist");	// LSS:
 			*outDataSize = sizeof(CFStringRef);
 			break;
 			

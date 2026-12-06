@@ -1,7 +1,7 @@
 import CoreAudio
 import Foundation
 
-/// Head-start mode (D-34): the Mac's sound output goes to the "LocalSoundSubtitles Delay" virtual
+/// Head-start mode (D-34): the Mac's sound output goes to the "Captionist Delay" virtual
 /// device, which reports a 5 s presentation latency so video players hold their picture back.
 /// The capture plays the sound to the real device 5 s later (`SystemAudioCapture`).
 public enum HeadStart {

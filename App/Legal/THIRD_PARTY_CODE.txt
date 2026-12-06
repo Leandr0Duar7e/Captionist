@@ -1,4 +1,4 @@
-Third-party code in LocalSoundSubtitles. Each component's licence follows, verbatim.
+Third-party code in Captionist. Each component's licence follows, verbatim.
 
 == eventsource 1.5.1 (https://github.com/mattt/EventSource.git)
 

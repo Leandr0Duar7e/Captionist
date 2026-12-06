@@ -1,4 +1,4 @@
-LocalSoundSubtitles: notices for the models and code it uses
+Captionist: notices for the models and code it uses
 
 The app runs these models on your Mac. Model files are downloaded from their official sources at
 pinned revisions and checked against fixed SHA-256 hashes (bench/models/MANIFEST.json).
@@ -9,13 +9,13 @@ MODELS
    nvidia/nemotron-labs-unified-asr-0.6b, revision 023ce907267a09a308a5cb69239447cb3d0c1597
    Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
    Licence: OpenMDW License 1.1 (OpenMDW-1.1.txt).
-   Modified: converted to Core ML by LocalSoundSubtitles (offline encoder with in-graph feature
+   Modified: converted to Core ML by Captionist (offline encoder with in-graph feature
    normalization and language prompt, decoder, joint; fp16). Not an NVIDIA release.
 
 2. KB-Whisper medium: speech recognition, Swedish
    KBLab/kb-whisper-medium (National Library of Sweden), revision
    0abe10b9d7f75d0902656e5c06c5c4d549604dc5, file ggml-model-q5_0.bin, used unmodified.
-   Its encoder is also converted by LocalSoundSubtitles to Core ML fp16 from the same revision's
+   Its encoder is also converted by Captionist to Core ML fp16 from the same revision's
    model.safetensors (ggml-model-encoder.mlmodelc). Modified.
    Licence: Apache License 2.0 (Apache-2.0.txt).
 
@@ -25,13 +25,13 @@ MODELS
    Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms.
    Licence: Gemma Terms of Use (GEMMA_TERMS_OF_USE.txt) and the Gemma Prohibited Use Policy
    (GEMMA_PROHIBITED_USE_POLICY.txt).
-   Modified: quantized to 8-bit MLX format by LocalSoundSubtitles (mlx_lm convert --q-bits 8).
+   Modified: quantized to 8-bit MLX format by Captionist (mlx_lm convert --q-bits 8).
    Use restrictions: see TERMS.txt, section 2.
 
 4. Silero VAD v6.2.3: voice activity detection
    snakers4/silero-vad, Copyright (c) 2020-present Silero Team.
    Licence: MIT (MIT.txt).
-   Modified: converted to Core ML by LocalSoundSubtitles.
+   Modified: converted to Core ML by Captionist.
 
 Apple Translation (macOS framework) is used through Apple's public API and runs on device.
 

@@ -67,7 +67,7 @@ public final class MenuBarController: NSObject {
         panel = StatusPanel(content: StatusView(model: model))
         panel.onClose = { [weak self] in self?.item.button?.highlight(false) }
         if let button = item.button {
-            button.image = NSImage(systemSymbolName: Icon.off.symbol, accessibilityDescription: "LocalSoundSubtitles")
+            button.image = NSImage(systemSymbolName: Icon.off.symbol, accessibilityDescription: "Captionist")
             button.target = self
             button.action = #selector(clicked(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -98,11 +98,11 @@ public final class MenuBarController: NSObject {
     @objc private func clicked(_ sender: NSStatusBarButton) {
         if NSApp.currentEvent?.type == .rightMouseUp {
             let menu = NSMenu()
-            let about = NSMenuItem(title: "About LocalSoundSubtitles", action: #selector(about), keyEquivalent: "")
+            let about = NSMenuItem(title: "About Captionist", action: #selector(about), keyEquivalent: "")
             about.target = self
             menu.addItem(about)
             menu.addItem(.separator())
-            let quit = NSMenuItem(title: "Quit LocalSoundSubtitles", action: #selector(quitClicked), keyEquivalent: "q")
+            let quit = NSMenuItem(title: "Quit Captionist", action: #selector(quitClicked), keyEquivalent: "q")
             quit.target = self
             menu.addItem(quit)
             item.menu = menu
@@ -262,7 +262,7 @@ private struct StatusView: View {
                 .font(.headline)
                 .foregroundStyle(.orange)
             Text(
-                "Captions delay the sound by 5 s so they appear on time. That needs the LocalSoundSubtitles audio driver. In Terminal, in the project folder:"
+                "Captions delay the sound by 5 s so they appear on time. That needs the Captionist audio driver. In Terminal, in the project folder:"
             )
             .font(.callout)
             .fixedSize(horizontal: false, vertical: true)

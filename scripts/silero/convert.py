@@ -209,10 +209,10 @@ def main():
         minimum_deployment_target=ct.target.macOS15,
     )
     mlmodel.short_description = (
-        f"Silero VAD v{SILERO_VERSION} (16 kHz), converted by LocalSoundSubtitles from the official "
+        f"Silero VAD v{SILERO_VERSION} (16 kHz), converted by Captionist from the official "
         f"snakers4 silero_vad.jit (commit {UPSTREAM_COMMIT[:7]}). One call per 512-sample chunk."
     )
-    mlmodel.author = "snakers4/silero-vad (MIT); Core ML conversion: LocalSoundSubtitles"
+    mlmodel.author = "snakers4/silero-vad (MIT); Core ML conversion: Captionist"
     mlmodel.license = "MIT"
     mlmodel.version = SILERO_VERSION
     mlmodel.input_description["audio"] = (

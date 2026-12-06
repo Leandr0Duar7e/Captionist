@@ -146,7 +146,7 @@ def main():
     )
     ml.user_defined_metadata["source"] = "https://huggingface.co/KBLab/kb-whisper-medium"
     ml.user_defined_metadata["source_revision"] = "0abe10b9d7f75d0902656e5c06c5c4d549604dc5"
-    ml.user_defined_metadata["precision"] = "fp16 (LocalSoundSubtitles conversion, modified)"
+    ml.user_defined_metadata["precision"] = "fp16 (Captionist conversion, modified)"
     ml.save(out)
     spec = ml.get_spec().description
     io = [(f.name, f.type.multiArrayType.dataType) for f in list(spec.input) + list(spec.output)]

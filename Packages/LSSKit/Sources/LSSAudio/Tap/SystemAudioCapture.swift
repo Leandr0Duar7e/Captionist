@@ -141,7 +141,7 @@ public final class SystemAudioCapture: AudioSource, @unchecked Sendable {
         playingTo = realUID
         playingToShared.withLock { $0 = realUID }
         var desc: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "LocalSoundSubtitles Tap",
+            kAudioAggregateDeviceNameKey: "Captionist Tap",
             kAudioAggregateDeviceUIDKey: UUID().uuidString,
             kAudioAggregateDeviceIsPrivateKey: true,
             kAudioAggregateDeviceIsStackedKey: false,

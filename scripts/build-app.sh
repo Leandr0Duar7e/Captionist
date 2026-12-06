@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds the app (Release, signed with the stable Apple Development identity, D-20/D-27)
-# into build/LocalSoundSubtitles.app: the single copy that is run (PERM-02).
+# into build/Captionist.app: the single copy that is run (PERM-02).
 # Packages come only from the committed Package.resolved (S10); security checks run after the build (SEC-04..09).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -27,11 +27,11 @@ cp "$ROOT/Packages/LSSKit/Package.resolved" "$SPM/Package.resolved"
 xcodebuild -project LocalSoundSubtitles.xcodeproj -scheme LocalSoundSubtitles -configuration "${CONFIG:-Release}" \
   -destination 'platform=macOS' -derivedDataPath "$ROOT/App/.build" -skipPackagePluginValidation \
   -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile \
-  -allowProvisioningUpdates build 2>&1 | grep -E "error:|warning: .*LocalSoundSubtitles|\*\* BUILD" || true
-APP="$ROOT/App/.build/Build/Products/${CONFIG:-Release}/LocalSoundSubtitles.app"
+  -allowProvisioningUpdates build 2>&1 | grep -E "error:|warning: .*(LocalSoundSubtitles|Captionist)|\*\* BUILD" || true
+APP="$ROOT/App/.build/Build/Products/${CONFIG:-Release}/Captionist.app"
 mkdir -p "$ROOT/build"
-rm -rf "$ROOT/build/LocalSoundSubtitles.app"
-ditto "$APP" "$ROOT/build/LocalSoundSubtitles.app"
-codesign -dv "$ROOT/build/LocalSoundSubtitles.app" 2>&1 | grep -E "Authority=Apple Development|TeamIdentifier|flags" || true
-"$ROOT/scripts/check-security.sh" "$ROOT/build/LocalSoundSubtitles.app"
-echo "built $ROOT/build/LocalSoundSubtitles.app"
+rm -rf "$ROOT/build/Captionist.app"
+ditto "$APP" "$ROOT/build/Captionist.app"
+codesign -dv "$ROOT/build/Captionist.app" 2>&1 | grep -E "Authority=Apple Development|TeamIdentifier|flags" || true
+"$ROOT/scripts/check-security.sh" "$ROOT/build/Captionist.app"
+echo "built $ROOT/build/Captionist.app"

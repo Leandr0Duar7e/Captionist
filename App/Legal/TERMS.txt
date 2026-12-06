@@ -1,12 +1,12 @@
-LocalSoundSubtitles: terms of use
+Captionist: terms of use
 
 1. What the app does
-LocalSoundSubtitles shows subtitles and translations for the sound your Mac plays. All speech
+Captionist shows subtitles and translations for the sound your Mac plays. All speech
 recognition and translation run on your Mac; no audio or text leaves it. While captions are on, all
 Mac sound plays 5 seconds later so the subtitles can be on time.
 
 2. Use restrictions (required by the Gemma Terms of Use)
-The translation model MiLMMT-46-1B is a Gemma model derivative. By using LocalSoundSubtitles you
+The translation model MiLMMT-46-1B is a Gemma model derivative. By using Captionist you
 agree not to use it, or the translations it produces, for any use restricted by the Gemma Terms of
 Use, section 3.2, including any use described in the Gemma Prohibited Use Policy. Copies of both
 documents are included with the app (GEMMA_TERMS_OF_USE.txt, GEMMA_PROHIBITED_USE_POLICY.txt).
@@ -18,3 +18,9 @@ without warranty of any kind.
 
 4. Third-party notices
 See NOTICE.txt and THIRD_PARTY_CODE.txt.
+
+5. Licence
+Captionist's source code is free software under the GNU General Public License, version 3
+(LICENSE). These terms do not limit the rights the GPL gives you over that code. The use
+restrictions in section 2 apply to the MiLMMT-46-1B model and its output, which are separate
+works under their own licence and are not part of Captionist's source code.

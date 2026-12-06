@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the "LocalSoundSubtitles Delay" output-only virtual audio driver (head-start mode, D-34)
+# Builds the "Captionist Delay" output-only virtual audio driver (head-start mode, D-34)
 # from Driver/LSSDelay (Apple's NullAudio sample, adapted). One C file, no dependencies, no network.
 # Output: build/LSSDelay.driver. Installing is done by the user: read, then sudo scripts/install-driver.sh <sha256>.
 set -euo pipefail

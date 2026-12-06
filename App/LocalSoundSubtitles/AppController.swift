@@ -65,7 +65,7 @@ final class AppController {
             MainActor.assumeIsolated { self?.poll() }
         }
         apply(menu.selection)
-        // UI check: `open LocalSoundSubtitles.app --args --show-panel` opens the menu-bar panel.
+        // UI check: `open Captionist.app --args --show-panel` opens the menu-bar panel.
         if CommandLine.arguments.contains("--show-panel") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [menu] in menu.showPanel() }
         }

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Static security checks (docs/SECURITY.md). Usage: scripts/check-security.sh [path/to/LocalSoundSubtitles.app]
+# Static security checks (docs/SECURITY.md). Usage: scripts/check-security.sh [path/to/Captionist.app]
 # Without an app path, the built-app checks (SEC-04) are skipped. Exits 1 on any failure.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -109,9 +109,9 @@ if [ -d "$inst" ]; then
     && ok "SEC-10 installed driver = built driver" || bad "SEC-10 installed driver differs from build/ (reinstall)"; }
   perms="$(find "$inst" \( ! -user root -o ! -group wheel -o -perm -g+w -o -perm -o+w \) | head -3)"
   [ -z "$perms" ] && ok "SEC-10 installed driver root:wheel, not group/world-writable" || bad "SEC-10 installed driver perms: $perms"
-  inputs="$(system_profiler SPAudioDataType 2>/dev/null | sed -n '/LocalSoundSubtitles Delay:/,/^$/p' | grep -c 'Input Channels')"
+  inputs="$(system_profiler SPAudioDataType 2>/dev/null | sed -n '/Captionist Delay:/,/^$/p' | grep -c 'Input Channels')"
   [ "$inputs" = 0 ] && ok "SEC-10 installed device has no input (nothing can record through it)" \
-    || bad "SEC-10 LocalSoundSubtitles Delay exposes an input"
+    || bad "SEC-10 Captionist Delay exposes an input"
 fi
 app_inst="$(grep -rnE 'Plug-Ins/HAL|AuthorizationExecuteWithPrivileges|SMJobBless|SMAppService|AuthorizationCreate' "${APP_SOURCES[@]}")"
 [ -z "$app_inst" ] && ok "SEC-10 app code never installs the driver or escalates" || bad "SEC-10 app installs/escalates:
@@ -146,7 +146,7 @@ grep -rqE 'kCGWindowName|kCGWindowOwnerName' "${APP_SOURCES[@]}" && bad "SEC-13 
   || ok "SEC-13 no window titles read"
 
 # SEC-14 (v0.5): licences and notices for shipped models and code (Gemma Terms items a-d).
-for f in NOTICE.txt TERMS.txt GEMMA_TERMS_OF_USE.txt GEMMA_PROHIBITED_USE_POLICY.txt OpenMDW-1.1.txt Apache-2.0.txt MIT.txt THIRD_PARTY_CODE.txt Credits.html; do
+for f in GPL-3.0.txt NOTICE.txt TERMS.txt GEMMA_TERMS_OF_USE.txt GEMMA_PROHIBITED_USE_POLICY.txt OpenMDW-1.1.txt Apache-2.0.txt MIT.txt THIRD_PARTY_CODE.txt Credits.html; do
   [ -s "App/Legal/$f" ] || bad "SEC-14 App/Legal/$f missing"
 done
 grep -q 'Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms' App/Legal/NOTICE.txt \

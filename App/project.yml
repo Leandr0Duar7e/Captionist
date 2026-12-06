@@ -44,13 +44,13 @@ targets:
     info:
       path: LocalSoundSubtitles/Info.plist
       properties:
-        CFBundleName: LocalSoundSubtitles
-        CFBundleDisplayName: LocalSoundSubtitles
+        CFBundleName: Captionist
+        CFBundleDisplayName: Captionist
         CFBundleShortVersionString: "0.5.0"
         CFBundleVersion: "6"
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.utilities
-        NSAudioCaptureUsageDescription: "LocalSoundSubtitles listens to the sound your Mac plays to show live subtitles. Audio is processed on this Mac only."
+        NSAudioCaptureUsageDescription: "Captionist listens to the sound your Mac plays to show live subtitles. Audio is processed on this Mac only."
         NSPrincipalClass: NSApplication
         LSSModelsDir: $(LSS_MODELS_DIR)
     # S5: sandbox + one read-only folder, nothing else (no network, mic, JIT or library exceptions).
@@ -63,5 +63,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(LSS_BUNDLE_PREFIX).LocalSoundSubtitles
+        PRODUCT_NAME: Captionist
         GENERATE_INFOPLIST_FILE: NO
         ENABLE_APP_SANDBOX: YES
