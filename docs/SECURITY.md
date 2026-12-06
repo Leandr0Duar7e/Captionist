@@ -1,8 +1,8 @@
 # Captionist: security rules for implementation
 
-Status: rules for v0.1 (2026-10-26), from `research/17-security-review.md` (findings, sources) and the experiments E1–E4 run on this Mac the same day. Owner of this file: the security session; DECISIONS.md D-28 points here. **When:** the user adopted S1–S10 for the pass right after v0.1 works (v0.1 runs as of 2026-10-26). Each rule has an ID (S1…) so code comments and tests can cite it.
+Status: rules for v0.1 (2026-10-26), from `research/17-security-review.md` (findings, sources) and the experiments E1–E4 run on this Mac the same day. Owner of this file: the security review; DECISIONS.md D-28 points here. **When:** the user adopted S1–S10 for the pass right after v0.1 works (v0.1 runs as of 2026-10-26). Each rule has an ID (S1…) so code comments and tests can cite it.
 
-**Threat summary.** No model file we use can run code when loaded (Core ML, GGML `.bin`, safetensors only). The real risks are: Python tooling running with your user rights (it can read `~/.ssh`, gcloud, GitHub CLI and AWS credentials on this Mac), model provenance, memory-unsafe parsers in-process, privacy of what the app hears, and misleading text on screen. The "backward-pass malware" article does not apply: it needs training code, and we only run inference.
+**Threat summary.** No model file we use can run code when loaded (Core ML, GGML `.bin`, safetensors only). The real risks are: Python tooling running with your user rights (it can read SSH keys and any cloud or developer credentials in the home folder), model provenance, memory-unsafe parsers in-process, privacy of what the app hears, and misleading text on screen. The "backward-pass malware" article does not apply: it needs training code, and we only run inference.
 
 ## v0.1 rules (apply now)
 
@@ -52,7 +52,7 @@ Rules for the quality-mode phase (films/series, 5–10 s head start). User decis
 - **Context in memory (S7):** the longer delay and translation context stay bounded in memory, never on disk (no translation cache across sessions), cleared on pause, lock and pair switch.
 - **Test data:** `bench/eval-data/<name>/` with `DATA.json` (URL, revision, sha256, licence, date); never committed, bundled, trained on or used as shipped prompt examples; non-commercial sets for local testing only; untrusted archives listed before extraction (no absolute paths, `..`, symlinks); deleted after the phase.
   - The v0.5 NC sets and the transcript text made from them were deleted on 11-24, including in `bench/results`. Only DATA.json records and numbers remain.
-  - Copyrighted clips in `bench/media/yt` (songs, trailers, news, radio) are kept for local tests (user, 11-24). Each has a DATA.json record, is never committed or shipped, and is deleted at a cleanup once no test uses it.
+  - Other local test audio is not in the repo. Each file has a DATA.json record, is never committed or shipped, and is deleted at a cleanup once no test uses it.
 - **Driver:** a fixed delay constant (new pin + diff review). No per-client custom properties: the app uses Core Audio's process objects instead (a driver property would tell every process which apps play audio).
   - E5 test builds 3/5/8 s, reviewed 2026-11-17 (test only, never shipped):
     - Source diff: only `kDevice_DelaySeconds` changes.
@@ -101,7 +101,7 @@ Rules for the quality-mode phase (films/series, 5–10 s head start). User decis
     - The offer panel ignores clicks for about 0.6 s after it appears, so a click already in flight can't start captions.
     - Any app can claim a browser's bundle ID. That only produces an offer, which still needs a click: accepted.
     - `DelayLine.cut()` is lock-free (atomics only on the audio thread).
-    - D-48 (user, 11-22): 0.4 s of exact digital silence after sound triggers `cut()`. This is a product trade-off, not a security rule. The cut only discards audio held in memory (S7), and the event carries no text or levels.
+    - D-48 (decided 2026-11-22): 0.4 s of exact digital silence after sound triggers `cut()`. This is a product trade-off, not a security rule. The cut only discards audio held in memory (S7), and the event carries no text or levels.
     - MiLMMT-1B now translates PT→EN and any→SV, so the Gemma Terms items block the release.
   - **Settings → Driver Reinstall/Remove** only opens the signed `.pkg` or an uninstall step that macOS Installer runs. The app never contains a privileged helper (SMAppService daemon or AuthorizationExecute); one would need its own review.
 
@@ -132,7 +132,7 @@ Rules for the quality-mode phase (films/series, 5–10 s head start). User decis
 ## If something turns out malicious
 
 1. Stop using it; delete it from disk and the HF cache; remove it from MANIFEST.
-2. If it was code (pickle, `.py`, a package): assume it ran with your rights. Rotate SSH keys, gcloud / GitHub / AWS credentials and the HF token; check `~/Library/LaunchAgents`, login items and shell profiles.
+2. If it was code (pickle, `.py`, a package): assume it ran with your rights. Rotate SSH keys, cloud and developer credentials and the HF token; check `~/Library/LaunchAgents`, login items and shell profiles.
 3. Fall back along `docs/ENGINES.md`.
 4. Add a test with its own ID.
 
@@ -150,5 +150,5 @@ Rules for the quality-mode phase (films/series, 5–10 s head start). User decis
 ## Hygiene done on 2026-10-26
 
 - `bench/locks/{bench,coreml}.lock`: hash-pinned lockfiles identical to the installed venvs (75 / 49 packages; `mlx-audio` pinned to commit f976eab8). protobuf 3.20.1 stays (ane_transformers caps it; DoS-only CVEs; conversion-only tool, run sandboxed).
-- HF cache: 16 GB of this project's leftovers removed (Hy-MT2 with its `.py` files, MiLMMT-4B, MiLMMT-1B source, mlx-community Nemotron, KB-Whisper source, empty aufklarer/mickekringai/translategemma entries). Other projects' entries untouched (note: `cardiffnlp/twitter-roberta…` holds a pickle `pytorch_model.bin`).
+- HF cache: 16 GB of this project's leftovers removed (Hy-MT2 with its `.py` files, MiLMMT-4B, MiLMMT-1B source, mlx-community Nemotron, KB-Whisper source, empty aufklarer/mickekringai/translategemma entries). Other projects' entries untouched.
 - HF OAuth token removed from disk (`hf auth logout`); it can also be revoked at huggingface.co → Settings.

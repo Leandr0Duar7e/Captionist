@@ -1,5 +1,5 @@
 # Whitelist: the repo holds only what is needed to build and run the app.
-# Research, docs, benchmarks, media, models and raw results stay local (not versioned).
+# Research notes, media, models and raw results stay local (not versioned); the reviewed docs/ files are public.
 /*
 !/.gitignore
 !/.gitmodules

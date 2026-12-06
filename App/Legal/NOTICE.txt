@@ -1,4 +1,5 @@
 Captionist: notices for the models and code it uses
+Copyright (C) 2026 Leandro Duarte. Captionist is licensed under the GNU GPL v3 (GPL-3.0.txt).
 
 The app runs these models on your Mac. Model files are downloaded from their official sources at
 pinned revisions and checked against fixed SHA-256 hashes (bench/models/MANIFEST.json).

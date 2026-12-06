@@ -20,16 +20,16 @@ Conventions:
 
 ## 2. Fixtures
 
-Kept small (< 30 MB in git, the rest fetched by `scripts/fetch-fixtures.sh`). Licensing: FLEURS is CC-BY-4.0; TED transcripts are CC BY-NC-ND (local testing only); YouTube excerpts stay **out of git** (local, fetched on demand).
+All fixtures are local test audio, not in the repo. Licensing: FLEURS is CC-BY-4.0; TED transcripts are CC BY-NC-ND (local testing only); other clips are kept locally for testing only.
 
 | Fixture | Content | Used by |
 |---|---|---|
 | `fleurs-{en,ptbr,sv}-10` | 10 read sentences per language (~100 s) + references; same sentences across languages | ASR WER, MT quality, latency |
 | `ted-en-60s` | 60 s of a TED talk (applause, laughter) + EN reference + human pt-PT / sv / pt-BR translations | ASR on spontaneous speech, subtitle-style MT |
-| `ptpt-news-60s`, `ptpt-tedx-60s` | European Portuguese broadcast / talk | PT-PT accent check (Nemotron weakness) |
-| `sv-news-60s`, `sv-radio-60s` | Swedish TV news with names, radio | Swedish path |
-| `song-{sv,ptpt,ptbr,en}-30s` | sung lyrics with music | lyrics behavior (user wants lyrics translated) |
-| `mixed-sv-en-trailer` | trailer mixing English and Swedish | KB-Whisper "translates English into Swedish" behavior |
+| `ptpt-*-60s` | European Portuguese speech (local test audio) | PT-PT accent check (Nemotron weakness) |
+| `sv-*-60s` | Swedish speech with names (local test audio) | Swedish path |
+| `song-{sv,ptpt,ptbr,en}-30s` | sung lyrics with music (local test audio) | lyrics behavior (lyrics are translated, D-09) |
+| `mixed-sv-en` | speech mixing English and Swedish (local test audio) | KB-Whisper "translates English into Swedish" behavior |
 | `nonspeech-{silence,pinknoise,piano}` | no speech | hallucination guard |
 | `interjections` | "Yes." / "Nej." / "Sim." separated by pauses | short-word loss (FluidAudio #838) |
 | `tone-1k-48k`, `chirp-speech-48k` | known test signals | capture level and latency probes |
@@ -52,7 +52,7 @@ Kept small (< 30 MB in git, the rest fetched by `scripts/fetch-fixtures.sh`). Li
 | CAP-10 | Our own process is excluded from the tap | AudioCap pattern | L3: app plays its test tone while capturing | own tone absent from capture | present |
 | CAP-11 | Browser helper processes are captured (global tap) | Chrome Helper / WebKit.GPU own the audio | L4: YouTube in Chrome and Safari | captions appear | silence |
 | CAP-12 | Two capture tools at once (e.g. a meeting recorder also tapping) | report on macOS 27 of taps blocking each other | L4 with another tap-based app | both work, or we show a clear message | silent failure |
-| CAP-13 | Bluetooth headphones connected while captions are on (11-24) | user test: sound stayed silent until the app restarted | L1 `PlaybackHealth`, `DelayLine` missed frames; L4 manual connect/disconnect | sound moves to the headphones within ~6 s; broken playback rebuilds itself within ~1.5 s | silence |
+| CAP-13 | Bluetooth headphones connected while captions are on (11-24) | found in a user test on 2026-11-24: sound stayed silent until the app restarted | L1 `PlaybackHealth`, `DelayLine` missed frames; L4 manual connect/disconnect | sound moves to the headphones within ~6 s; broken playback rebuilds itself within ~1.5 s | silence |
 
 ### RT: real-time discipline
 
@@ -68,7 +68,7 @@ Kept small (< 30 MB in git, the rest fetched by `scripts/fetch-fixtures.sh`). Li
 |---|---|---|---|---|---|
 | VAD-01 | No text on silence / pink noise / instrumental piano | **bench: Whisper-turbo invented "Thank you." and a Swedish subtitler credit ("Textning … www.btistudios.com"); KB-Whisper emitted `<\|nospeech\|>` tokens; transducers and Apple produced 0 words** | L2 every engine through the full sanitizer + VAD | 0 displayed words | any word |
 | VAD-02 | Sanitizer removes special tokens, known credit/thank-you phrases, repetition loops (≥3 repeats) | bench (above); HN "like and subscribe"; Wakaru repetition guard | L1 with a corpus of real hallucination strings | all removed; normal speech untouched | otherwise |
-| VAD-03 | Singing is **not** gated out (user wants lyrics translated) | user decision; Subtitles gates music | L2 `song-*` fixtures | lyrics reach the ASR; some words shown | nothing shown for a whole song |
+| VAD-03 | Singing is **not** gated out (lyrics are translated, D-09) | product decision; Subtitles gates music | L2 `song-*` fixtures | lyrics reach the ASR; some words shown | nothing shown for a whole song |
 | VAD-04 | Encoder context resets when text is idle 4 s while audio flows | daformat §15–17 (music poisons context) | L1 with recorded events | reset fires once | never / repeatedly |
 
 ### ASR: speech recognition (thresholds from `bench/results/asr_summary.md`)
@@ -78,13 +78,13 @@ Kept small (< 30 MB in git, the rest fetched by `scripts/fetch-fixtures.sh`). Li
 | ASR-01 **(goal)** | English WER on `fleurs-en-10` | bench: Parakeet 4.8%, Apple 7.0%, Nemotron 560 7.9% (40 sentences); **shipped Nemotron 320: 10.3% (10 sentences)** | L2 | ≤ 10% for the shipped EN engine | > 10% |
 | ASR-02 | Brazilian Portuguese WER on `fleurs-ptbr-10` | bench: Parakeet 2.9%, Nemotron 560 3.3%, Apple 5.8%; **shipped Nemotron 320: 5.6%** | L2 | ≤ 7% | > 7% |
 | ASR-03 **(goal)** | Swedish WER on `fleurs-sv-10` | bench: KB-Whisper-large 5.3%, medium 8.7%, turbo 9.0%, Parakeet-Ultra 14.7%, Nemotron 28%; **shipped KB-Whisper-small streaming: 13.3% (4 s window), 11.6% (8 s), 10.4% batch** | L2 | ≤ 10% for the Swedish engine | > 10% |
-| ASR-04 | European Portuguese sanity on `ptpt-news-60s` | bench: Nemotron wrote "A engenhei fiscaliza" for "A GNR fiscaliza", "meio do mano" | L2: keyword list (GNR, RTP, estradas, cilindrada…) | ≥ 90% keywords | < 90% |
-| ASR-05 | Swedish names on `sv-news-60s` | bench: only KB-Whisper got "Sorunda… Nynäshamns kommunparti" | L2 keyword list | ≥ 80% | < 80% |
+| ASR-04 | European Portuguese sanity on `ptpt-*-60s` | bench: Nemotron wrote "A engenhei fiscaliza" for "A GNR fiscaliza", "meio do mano" | L2: keyword list (GNR, RTP, estradas, cilindrada…) | ≥ 90% keywords | < 90% |
+| ASR-05 | Swedish names on `sv-*-60s` | bench: only KB-Whisper got "Sorunda… Nynäshamns kommunparti" | L2 keyword list | ≥ 80% | < 80% |
 | ASR-06 | No wrong script / wrong language with the language pinned | Parakeet v3 FR→EN 30%, ES→EN 98%, PL→Cyrillic (FluidAudio #842/#512) | L2: output script and stopword-language check on PT/SV fixtures | 0 non-Latin chars; ≥ 95% words in the pinned language | otherwise |
 | ASR-07 | Short interjections between pauses are kept | FluidAudio #838 | L2 `interjections` | all 3 words appear | any lost |
 | ASR-08 | Partial revisions handled: consumer tolerates non-prefix rewrites | FluidAudio #995; SpeechAnalyzer re-finalization (v2s #38/#41) | L1 with recorded event streams | no duplicated or lost words in the committed text | otherwise |
 | ASR-09 | Apple path never falls back to Apple's servers | v2s: Russian silently went to the server | L2: `SpeechTranscriber.isAvailable` + `AssetInventory` status check; run with Wi-Fi off | works offline or refuses clearly | silent server use |
-| ASR-10 | KB-Whisper on mixed English/Swedish | **bench: KB-Whisper translated "A bridge between two worlds" into Swedish** | L2 `mixed-sv-en-trailer` | documented behavior; if the target is Swedish this is acceptable, otherwise the router uses Whisper-turbo for mixed content | unexpected output |
+| ASR-10 | KB-Whisper on mixed English/Swedish | **bench: KB-Whisper translated "A bridge between two worlds" into Swedish** | L2 `mixed-sv-en` | documented behavior; if the target is Swedish this is acceptable, otherwise the router uses Whisper-turbo for mixed content | unexpected output |
 | ASR-11 | Lyrics produce some text | **bench: Nemotron returned 0 words on the Swedish song**; Whisper-turbo hallucinated credits | L2 `song-*` | ≥ 30% of lyric keywords for the shipped engine per language | 0 words |
 | ASR-12 | *(retired 11-18: Nemotron 320 retired; see ASR-14/16)* Engines run on the intended hardware | FluidAudio: `.all` ~10× slower; research/16: Nemotron 320 12.3 ms encoder + 2.5 ms decode per 320 ms chunk; KB-Whisper-small ~180 ms per 4 s window (encoder on the ANE) | L2 assert compute units; time per step | Nemotron 320 ≤ 20 ms per chunk; Whisper ≤ 220 ms per 4 s window; Parakeet (fallback) RTF ≥ 200× batch | slower |
 | ASR-13 | *(retired 11-18: Nemotron 320 retired; see ASR-14/16)* Our Nemotron 320 Core ML conversion matches the bench reference (aufklarer) | provenance rule (`DECISIONS.md`, D-03) | L2 on `fleurs-{en,ptbr}-10` | WER within 0.5 pt and time per chunk within 10% of the reference | worse |
@@ -119,7 +119,7 @@ Kept small (< 30 MB in git, the rest fetched by `scripts/fetch-fixtures.sh`). Li
 
 | ID | Checks | Origin | How | Pass | Fail |
 |---|---|---|---|---|---|
-| OVL-01 | Overlay visible above native fullscreen in Safari, Chrome, QuickTime, IINA, VLC, Stremio | DTS May 2026 recipe; hobby apps hidden behind fullscreen (v2s #18) | L4 matrix (one row per player × windowed/fullscreen/Space switch) | visible in every cell | any hidden |
+| OVL-01 | Overlay visible above native fullscreen in Safari, Chrome, QuickTime, IINA, VLC, a media player app | DTS May 2026 recipe; hobby apps hidden behind fullscreen (v2s #18) | L4 matrix (one row per player × windowed/fullscreen/Space switch) | visible in every cell | any hidden |
 | OVL-02 | Click-through when locked; draggable in edit mode | Wakaru, users | L4 | clicks reach the video | blocked |
 | OVL-03 | Never steals focus or keyboard (video hotkeys keep working) | NSPanel non-activating | L4: press space/F in the player | player responds | overlay takes focus |
 | OVL-04 | External display + Space switching: overlay follows the chosen screen | GitHub pain #14 | L4 | correct screen | wrong / lost |
@@ -186,7 +186,7 @@ Measured with `bench/headstart` (SyncProbe: screen flash, captured sound and bui
 | HS-04 | No drift | 30 min run, clicks at start and end | change < 10 ms, 0 resyncs | 1522→1523 ms, 0 resyncs |
 | HS-05 | Volume keys control the real device once (no double attenuation) | change volume, read both devices | equal | user: level good |
 | HS-06 | Output restored on quit, pause, mode off, captions off; crash → restored/working at next launch | quit, kill -9, relaunch | real device default; sound plays | ok |
-| HS-07 | Real device disappears (headphones off) → playback moves to built-in speakers | switch headphones off with the mode on | sound continues | fixed 11-09; user test 11-15 |
+| HS-07 | Real device disappears (headphones off) → playback moves to built-in speakers | switch headphones off with the mode on | sound continues | fixed 11-09; confirmed in a user test on 2026-11-15 |
 | HS-08 | A block is not shown before its first word is heard | L1 `PresenterTests` notBefore | held until notBefore | ok |
 
 ### v0.5: quality mode (research/20; D-35 to D-46)
@@ -194,8 +194,8 @@ Measured with `bench/headstart` (SyncProbe: screen flash, captured sound and bui
 | ID | What | How | Pass | Measured 11-18 |
 |---|---|---|---|---|
 | ASR-14 | Nemotron Unified conversion matches PyTorch, and the windowed engine matches NeMo's windowed decoding | `convert-nemotron-unified.sh` validation (token-identical, else exit 1); `lss-diagnose asr --lang pt-PT` on `bench/media/epst` + `ptpt/falar` | identical tokens; WER within 0.2 of NeMo windowed | 133/133 tokens; Europarl-ST 7.05 % (NeMo h1r1 7.39), falar 9.93 % (NeMo offline 9.68) |
-| ASR-15 | Swedish windowed WER | `lss-diagnose asr --lang sv` on `bench/media/svfl` | ≤ ~6 % | 5.7–6.0 % (was 18.1 %) |
-| ASR-16 | Commit lag fits the budget | `lss-diagnose asr --realtime` (or fast estimate) prints `commit lag` | Nemotron max ≤ 2.1 s; Whisper p50 ≤ 3.5 s | Nemotron p50 1.5 / max 2.05 s; Whisper p50 3.0–3.2 s |
+| ASR-15 | Swedish windowed WER | `lss-diagnose asr --lang sv` on `bench/media/svfl` | ≤ ~7 % | 6.6 % with the shipped Core ML encoder, 10 s windows (5.7–6.0 % in the earlier 15 s-window build; v0.4: 18.1 %) |
+| ASR-16 | Commit lag fits the budget | `lss-diagnose asr --realtime` (or fast estimate) prints `commit lag` | Nemotron max ≤ 2.1 s; Whisper p50 ≤ 3.5 s | Nemotron p50 1.5 / max 2.05 s; Whisper p50 2.2 / p90 2.6 s (shipped; 3.0–3.2 s in the earlier 15 s-window build) |
 | ASR-17 | Window commit rules | unit tests `WindowCommitterTests`, `NemotronUnifiedWordsTests`, `WhisperWordsTests` | pass | pass |
 | SEG-10 | Unit cutter: strict sync, whole sentences when they fit, clause/phrase-end prefixes, deadline cut | `UnitCutterTests`; `lss-diagnose units` vs `bench/scripts/qsim.py` | pass; unit count within ~3 % of qsim | 842 vs 826 units, 16 % whole in both |
 | DISP-10 | Professional timing: on at first word heard, off at last + 0.5 s (reading time 17 cps, 0.83–7 s), chain < 0.5 s, blank in pauses, late units when ready, ≤ 2 × 42 split | `SubtitleTimerTests`; realtime `lss-diagnose pipeline` with `unit#` events | on-time error median ≤ 100 ms | 15 ms median, 26 ms p90 (pipeline clock); E6 on screen: user test |

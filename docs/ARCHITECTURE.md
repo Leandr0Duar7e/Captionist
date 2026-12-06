@@ -179,7 +179,7 @@ Measured cold costs on this Mac (see `research/15-benchmark-results.md` and `res
 | Apple DictationTranscriber (Swedish fallback) | ~20 s load | — |
 | Apple Translation `.highFidelity` | 0.6–1.5 s first call per pair | ~0.3 s per clause |
 | Apple Translation `.lowLatency` | *measure* | 17–65 ms per line |
-| MLX translation LLM | load 0.7–2.2 s + first call 0.2–1.6 s | MiLMMT ~110 ms per unit |
+| MLX translation LLM | load 0.7–2.2 s + first call 0.2–1.6 s | MiLMMT ~140 ms per line (median 136 ms, BENCHMARKS.md) |
 | Neural Engine after long idle | 45–55 s stall reported (VoiceInk #1003) | — |
 
 Strategy, following your note that cold starts can be scheduled:

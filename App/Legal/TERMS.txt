@@ -6,10 +6,11 @@ recognition and translation run on your Mac; no audio or text leaves it. While c
 Mac sound plays 5 seconds later so the subtitles can be on time.
 
 2. Use restrictions (required by the Gemma Terms of Use)
-The translation model MiLMMT-46-1B is a Gemma model derivative. By using Captionist you
-agree not to use it, or the translations it produces, for any use restricted by the Gemma Terms of
-Use, section 3.2, including any use described in the Gemma Prohibited Use Policy. Copies of both
-documents are included with the app (GEMMA_TERMS_OF_USE.txt, GEMMA_PROHIBITED_USE_POLICY.txt).
+The translation model MiLMMT-46-1B is a Gemma model derivative and is distributed to you under the
+Gemma Terms of Use. Under those terms, the model and the translations it produces may not be used
+for any use restricted by the Gemma Terms of Use, section 3.2, including any use described in the
+Gemma Prohibited Use Policy. Copies of both documents are included with the app
+(GEMMA_TERMS_OF_USE.txt, GEMMA_PROHIBITED_USE_POLICY.txt).
 Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms.
 
 3. No warranty

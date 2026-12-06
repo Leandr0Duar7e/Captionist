@@ -11,9 +11,9 @@ A macOS menu-bar app: films, series, YouTube, lectures, in any player or browser
 
 **What's technically interesting**
 
-- **A 5 s head start for the subtitles.** A small virtual audio device makes every player hold its picture back 5 s. The app hears the sound at once, and the speakers hear it 5 s later, so each subtitle is ready before its first word is spoken. Every other live-caption app works *after* the audio.
+- **A 5 s head start for the subtitles.** A small virtual audio device makes every player hold its picture back 5 s. The app hears the sound at once, and the speakers hear it 5 s later, so each subtitle is ready before its first word is spoken. Every live-caption app I found works *after* the audio.
 - **Windowed speech recognition on the Neural Engine.** NVIDIA's Nemotron Unified, converted to Core ML here, decodes the last 15 s every second with full context. A word is kept once 1 s of audio follows it. European Portuguese word error rate (WER) drops from 12.1 % to 7.1 %.
-- **Professional subtitle timing from a strict sync rule.** Speech is cut into units that are always translated before their first word is heard. Each subtitle appears within 15 ms (median) of that word: at most 2 × 42 characters, with reading-speed timing.
+- **Professional subtitle timing from a strict sync rule.** Speech is cut into units that are always translated before their first word is heard. Each subtitle appears within 15 ms (median, pipeline clock) of that word: at most 2 × 42 characters, with reading-speed timing.
 
 Swift 6.2 · SwiftUI/AppKit · Core Audio process taps + an AudioServerPlugIn driver · Core ML (ANE) · whisper.cpp (Metal) · MLX Swift · Apple Translation · Python/Docker for model conversion
 
@@ -40,9 +40,9 @@ v0.5 (quality mode) against v0.4:
 | | v0.4 | v0.5 |
 |---|---|---|
 | European Portuguese speech, word error rate (Europarl-ST) | 12.1 % | **7.1 %** |
-| Swedish speech, word error rate (FLEURS) | 18.1 % | **6.6 %** |
+| Swedish speech, word error rate (FLEURS, 40 joined sentences) | 18.1 % | **6.6 %** |
 | Portuguese → English translation, chrF++ (13 parliament speeches, full pipeline) | 57.4 | **62.3** |
-| Subtitle appears vs. first word heard (median) | block-dependent | **15 ms** |
+| Subtitle appears vs. first word heard (median, pipeline clock) | block-dependent | **15 ms** |
 | Picture vs. sound (QuickTime, Chrome, Safari) | ±40 ms | **±10 ms** |
 
 Hardware: MacBook Pro, M3 Pro (18 GB), macOS 26. Recognition takes ~75 ms per 15 s window on the Neural Engine. Translation takes ~140 ms per line with MiLMMT-1B on the GPU.
@@ -74,12 +74,12 @@ All three are good open-source apps, and worth a look if you need a microphone, 
 | | **Captionist** | [v2s](https://github.com/franklioxygen/v2s) | [Mimi](https://github.com/yuxino/Mimi) | [AirTranslate](https://github.com/himomohi/AirTranslate) |
 |---|---|---|---|---|
 | Subtitles in sync with the speech | **Yes: sound and picture wait 5 s** | No, after the audio | No, after the audio | No, after the audio |
-| Platforms | macOS (Apple silicon) | macOS | macOS, Windows, Linux, Android | macOS |
-| Speech recognition | Own Core ML Nemotron / Whisper, windowed | Apple Speech (server fallback for some languages) | Cloud APIs (own key); Apple Speech on macOS 26 | Apple Speech; optional cloud engines |
-| Translation | MiLMMT-1B (MLX) + Apple, per pair | Apple Translation | Cloud APIs (own key); Apple | Apple; optional local Hy-MT2 or cloud |
+| Platforms | macOS (Apple silicon) | macOS (Apple silicon and Intel) | macOS, Windows, Linux, Android | macOS |
+| Speech recognition | Own Core ML Nemotron / Whisper, windowed | Apple Speech (server fallback for some languages) | Cloud APIs (own key); Apple local services on macOS 26 | Apple Speech; optional cloud engines |
+| Translation | MiLMMT-1B (MLX) + Apple, per pair | Apple Translation | Cloud APIs (own key) | Apple; optional local Hy-MT2 or cloud |
 | Fully on-device | Yes, always | Mostly | Optional | Optional (Apple mode) |
 | Microphone / meetings | No (films and series) | Yes | Yes | Yes |
-| Download | Not yet (WIP) | Notarized, Homebrew | DMG / EXE / AppImage | DMG (not notarized) |
+| Download | Not yet (WIP) | Notarized, Homebrew | DMG / EXE / AppImage / DEB | DMG (not notarized) |
 | Licence | GPL-3.0 | MIT | MIT | Apache-2.0 |
 
 Features are taken from each project's README (December 2026). The shared gap: they caption what you have *already heard*, so every subtitle runs late. Captionist delays the sound instead, which also gives the models time to listen to whole phrases.
@@ -136,7 +136,7 @@ scripts/test-unit.sh && scripts/check-security.sh build/Captionist.app
 
 This repo contains none of the weights. Notices, licences and the app's terms, including the Gemma use restrictions, are in `App/Legal` and in the app's About panel. Bundled code: whisper.cpp (MIT), Apple's NullAudio driver sample (MIT), one file from FluidAudio (Apache 2.0), and Swift packages under MIT/Apache 2.0 (`App/Legal/THIRD_PARTY_CODE.txt`).
 
-Captionist's code is licensed under the [GNU GPL v3](LICENSE).
+Copyright (C) 2026 Leandro Duarte. Captionist's code is licensed under the [GNU GPL v3](LICENSE).
 
 ## How I built it
 

@@ -18,8 +18,7 @@ $NETRULE
 (allow network* (local unix-socket))
 (deny file-read* file-write*
   (subpath "$H/.ssh") (subpath "$H/.aws") (subpath "$H/.gnupg") (subpath "$H/.docker")
-  (subpath "$H/.config/gcloud") (subpath "$H/.config/gh") (subpath "$H/.config/git")
-  (subpath "$H/.config/AWS VPN Client") (subpath "$H/.config/AWSVPNClient")
+  (subpath "$H/.config")
   (literal "$H/.netrc") (literal "$H/.gitconfig") (literal "$H/.zsh_history") (literal "$H/.bash_history")
   (literal "$H/.cache/huggingface/token") (subpath "$H/.cache/huggingface/stored_tokens")
   (subpath "$H/Library/Keychains") (subpath "$H/Library/Cookies") (subpath "$H/Library/Mail")

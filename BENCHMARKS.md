@@ -8,7 +8,7 @@ All numbers were measured on one MacBook Pro (M3 Pro, 18 GB, macOS 26) with the 
 |---|---|---|
 | Europarl-ST (pt) | European Parliament speeches, Portuguese, with English translations | PT speech WER; PT → EN translation (13 speeches, full pipeline) |
 | falar (pt-PT) | Spontaneous European Portuguese | PT speech WER |
-| FLEURS (sv) | Read Swedish sentences | SV speech WER |
+| FLEURS (sv_se) | Read Swedish sentences: 40 joined with 1 s gaps, ~700 words | SV speech WER |
 
 The audio and reference texts are not in this repository. Get them from their publishers.
 
@@ -18,7 +18,9 @@ The audio and reference texts are not in this repository. Get them from their pu
 |---|---|---|---|---|
 | Portuguese | Nemotron Unified 0.6B, Core ML (ANE), 15 s window every 1 s | Europarl-ST **7.05 %** (v0.4: 12.1 %) · falar **9.9 %** (v0.4: 14.0 %) | p50 1.5 s, max 2.05 s | ~75 ms (encoder ~29 ms) |
 | English | same model and loop | not re-scored for v0.5 | same | same |
-| Swedish | KB-Whisper-medium, whisper.cpp, Core ML fp16 encoder, 10 s window every 1 s | FLEURS **6.6 %** (v0.4: 18.1 %) | p50 2.2 s, p90 2.6 s | ~0.71 s |
+| Swedish | KB-Whisper-medium, whisper.cpp, Core ML fp16 encoder, 10 s window every 1 s | FLEURS **6.6 %** (v0.4: 18.1 %, KB-Whisper-small, 4 s sliding windows + LocalAgreement-2, same audio) | p50 2.2 s, p90 2.6 s | ~0.71 s |
+
+Earlier docs quote 13.3–13.8 % for Swedish in v0.1–v0.4: that was a smaller set of 10 isolated FLEURS sentences. The joined 40-sentence set is harder: it adds silences between sentences, where a sliding window inserts words.
 
 Reference: NeMo's own offline decoding of whole files scores 6.66 % (Europarl-ST) and 9.68 % (falar). The windowed app engine is within 0.4 points of it.
 
