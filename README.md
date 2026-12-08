@@ -1,8 +1,6 @@
 # Captionist
 
-**Live subtitles for anything playing on your Mac. Translated, on-device, and in sync, because the sound waits for the subtitles.**
-
-A macOS menu-bar app: films, series, YouTube, lectures, in any player or browser, with subtitles above every window, fullscreen video included. No cloud, no account.
+A free macOS menu-bar app. Play anything (a film, a series, YouTube, in any player or browser) and subtitles appear on top, in your language, fullscreen included. No cloud, no account.
 
 <p align="center"><img src="docs/images/panel.png" alt="Captionist menu-bar panel: captions on, Swedish to European Portuguese, 5 s head start" width="380"></p>
 
@@ -11,25 +9,21 @@ A macOS menu-bar app: films, series, YouTube, lectures, in any player or browser
 
 **What's technically interesting**
 
-- **A 5 s head start for the subtitles.** A small virtual audio device makes every player hold its picture back 5 s. The app hears the sound at once, and the speakers hear it 5 s later, so each subtitle is ready before its first word is spoken. Every live-caption app I found works *after* the audio.
-- **Windowed speech recognition on the Neural Engine.** NVIDIA's Nemotron Unified, converted to Core ML here, decodes the last 15 s every second with full context. A word is kept once 1 s of audio follows it. European Portuguese word error rate (WER) drops from 12.1 % to 7.1 %.
-- **Professional subtitle timing from a strict sync rule.** Speech is cut into units that are always translated before their first word is heard. Each subtitle appears within 15 ms (median, pipeline clock) of that word: at most 2 × 42 characters, with reading-speed timing.
+- **Zero-lag subtitles.** Captionist delays your Mac's picture and sound by 5 s, so it transcribes and translates 5 s ahead of you. Each subtitle appears on its first word (median 15 ms). Every live-caption app I found shows it after.
+- **The same 5 s buy accuracy.** The models hear whole phrases in context instead of guessing word by word. Word errors fell 42–64 % from v0.4.
+- **Free and fully on-device.** I converted NVIDIA's Nemotron speech model to Core ML, so it runs on the Neural Engine in ~75 ms; translation is a 1B LLM on the GPU. The sandboxed app has no network access.
 
-Swift 6.2 · SwiftUI/AppKit · Core Audio process taps + an AudioServerPlugIn driver · Core ML (ANE) · whisper.cpp (Metal) · MLX Swift · Apple Translation · Python/Docker for model conversion
-
-Sources: English, Portuguese, Swedish. Captions in: English, European Portuguese, Brazilian Portuguese, Swedish, or the original language.
+**Stack:** Swift 6.2 · SwiftUI + AppKit · Core Audio (system-audio tap + virtual audio driver) · Core ML on the Neural Engine · MLX · whisper.cpp · Apple Translation · Python for model conversion<br>
+**Languages:** English, Portuguese or Swedish speech → subtitles in English, Portuguese (PT or BR), Swedish, or the original
 
 ## How the head start works
 
-```mermaid
-flowchart LR
-    A["<b>Any app plays sound</b><br/>Default output: the<br/>'Captionist Delay' device.<br/>It reports 5 s of latency,<br/>so players hold the<br/>picture back 5 s."]
-    B["<b>Captionist hears it now</b><br/>Speech recognition,<br/>translation and timing<br/>have 5 s to finish<br/>each subtitle."]
-    C["<b>You hear it 5 s later</b><br/>Sound goes to your<br/>speakers in step with the<br/>delayed picture, and the<br/>subtitle lands on the<br/>first word."]
-    A --> B --> C
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/head-start-dark.svg">
+  <img src="docs/images/head-start-light.svg" alt="Timeline: Captionist hears 'Hej! Hur mår du?' as it plays, has the English subtitle ready about 2.5 s later, and you hear the same sound 5 s later with 'Hi! How are you?' on its first word." width="100%">
+</picture>
 
-A unit of speech is sent out only if `unit_end + recognition_lag + translation_time ≤ unit_start + 5 s`. Whole sentences go out when they fit; otherwise the cut is at a clause boundary. When you pause, the delayed sound is cut at once, so you hear nothing past the pause. A 5-4-3-2-1 countdown covers the head start. Plugging in headphones mid-film moves the sound to them.
+A virtual audio device, *Captionist Delay*, reports 5 s of latency, so every player holds its picture back 5 s. Captionist hears the sound at once; your speakers get it 5 s later. A phrase goes out only if it is recognised and translated before its first word is heard: `unit_end + recognition_lag + translation_time ≤ unit_start + 5 s`. Starting and pausing are handled too, with a 5-second countdown each.
 
 Architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Every decision, with its evidence: [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
@@ -140,11 +134,11 @@ Copyright (C) 2026 Leandro Duarte. Captionist's code is licensed under the [GNU 
 
 ## How I built it
 
-I wanted subtitles, translated or not, for anything playing on my Mac: Swedish series, Portuguese debates, YouTube. Fully local, at no cost. Every live-caption tool I found shows a line after it has been spoken, so I started from that latency problem rather than from a model.
+I watch YouTube and series in Swedish (my girlfriend's language), Portuguese (mine) and other languages, and niche videos often have no subtitles. So I built subtitles for any sound and picture on my Mac: translated, fully local, free. Every live-caption tool I found shows a line after it is spoken, so I started from that latency problem, not from a model.
 
-- **Research first.** I read what other developers hit (silent capture, hallucinated "Thank you." on silence, App Store limits) and turned each failure into a test in [`docs/TEST-PLAN.md`](docs/TEST-PLAN.md).
-- **Benchmark before building.** Nine speech and six translation setups ran on real test sets on this Mac before any app code existed. Only official checkpoints were used, converted to Core ML myself where needed.
-- **Then the trick.** At ~1 s latency the subtitles were still late and the accuracy capped. Delaying the sound by 5 s, the way players already sync Bluetooth audio, solved both: it buys time for windowed recognition and whole-phrase translation.
-- **Security as a feature.** The app is sandboxed, pickled checkpoints open only in a network-less container, and every model is hash-pinned.
+- **Research first.** I read what other developers ran into and turned each failure into a test in [`docs/TEST-PLAN.md`](docs/TEST-PLAN.md).
+- **Benchmark before building.** Nine speech and six translation setups ran on real test sets on this Mac before any app code existed, using only official checkpoints.
+- **Then the trick.** At ~1 s latency subtitles were still late and accuracy hit a ceiling. Delaying the sound by 5 s, the way players already sync Bluetooth audio, fixed both.
+- **Security as a feature.** Sandboxed app, model files converted in an offline container, every model hash-pinned.
 
-I built it with Claude Code as a pair programmer. The decisions, measurements and trade-offs are logged in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+I built it with Claude Code as a pair programmer. Decisions, measurements and trade-offs are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
